@@ -1,91 +1,138 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Creovue - YouTube analytics, trend insights, and SEO recommendations for content creators.">
-    <meta name="author" content="Creovue">
+    <meta name="description" content="{% block meta_description %}Creovue — Real-time YouTube analytics, regional trend intelligence, and SEO recommendations for creators.{% endblock %}">
+    <meta name="theme-color" content="#3E63DD">
+    <meta name="robots" content="index, follow">
+    <link rel="canonical" href="{{ request.base_url }}">
 
-    <title>{% block title %}Creovue{% endblock %}</title>
+    <title>{% block title %}Creovue — YouTube Analytics &amp; Trend Intelligence{% endblock %}</title>
 
+    <!-- Open Graph & Twitter -->
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="{% block og_title %}Creovue — YouTube Analytics &amp; Trend Intelligence{% endblock %}">
+    <meta property="og:description" content="Track channel performance, discover live regional trends, and optimize YouTube SEO with real YouTube Data API v3 insights.">
+    <meta property="og:url" content="{{ request.base_url }}">
+    <meta property="og:image" content="{{ url_for('static', filename='images/og-preview.png', _external=True) }}">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Creovue — YouTube Analytics &amp; Trend Intelligence">
+    <meta name="twitter:description" content="Track channel performance, discover live regional trends, and optimize YouTube SEO.">
+    <meta name="twitter:image" content="{{ url_for('static', filename='images/og-preview.png', _external=True) }}">
+
+    <!-- Favicons & PWA -->
+    <link rel="icon" href="{{ url_for('favicon') }}" type="image/x-icon">
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='images/favicons/favicon-32x32.png') }}">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='images/favicons/apple-icon-180x180.png') }}">
+    <link rel="manifest" href="{{ url_for('manifest') }}">
+
+    <!-- Fonts & Styles -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.6/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-4Q6Gf2aSP4eDXB8Miphtr37CMZZQ5oXLH2yaXMJ2w8e2ZtHTl7GptT4jmndRuHDT" crossorigin="anonymous">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-    <link rel="icon" href="{{ url_for('static', filename='images/logo.png') }}" type="image/png">
-    <meta name="robots" content="index, follow">
 
-    <style>
-        html, body { height: 100%; }
-        body { display: flex; flex-direction: column; }
-        main { flex: 1; }
-    </style>
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      "name": "Creovue",
+      "applicationCategory": "BusinessApplication",
+      "operatingSystem": "Web",
+      "description": "YouTube analytics, live regional trend intelligence, and SEO recommendations for content creators."
+    }
+    </script>
+    <script>
+      (function () {
+        var t = localStorage.getItem("creovue-theme");
+        if (!t && window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) t = "light";
+        document.documentElement.setAttribute("data-theme", t || "dark");
+      })();
+    </script>
 </head>
-<body class="container">
+<body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
 
-    <nav class="navbar navbar-expand-lg navbar-light bg-light shadow-sm" aria-label="Main Navigation">
-        <div class="container-fluid">
-            <a class="navbar-brand d-flex align-items-center" href="{{ url_for('home') }}">
-                <img src="{{ url_for('static', filename='images/logo.png') }}" alt="Creovue Logo" width="36" height="36" class="rounded-circle me-2">
-                <span class="fw-bold text-primary">Creovue</span>
+    <div class="app-shell">
+        <aside class="app-sidebar" aria-label="Primary Navigation">
+            <a class="brand-link" href="{{ url_for('home') }}">
+                <img src="{{ url_for('static', filename='images/logo.png') }}" alt="Creovue Logo" width="32" height="32" class="rounded-circle">
+                <span>Creovue</span>
             </a>
 
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar" aria-controls="mainNavbar" aria-expanded="false" aria-label="Toggle navigation">
-                <span class="navbar-toggler-icon"></span>
-            </button>
+            <nav class="sidebar-nav">
+                <a class="sidebar-link{% if request.endpoint == 'dashboard' %} active{% endif %}" href="{{ url_for('dashboard') }}">Dashboard</a>
+                <a class="sidebar-link{% if request.endpoint == 'trends' %} active{% endif %}" href="{{ url_for('trends') }}">Trends</a>
+                <a class="sidebar-link{% if request.endpoint == 'analytics' %} active{% endif %}" href="{{ url_for('analytics') }}">Analytics</a>
+                <a class="sidebar-link{% if request.endpoint == 'seo' %} active{% endif %}" href="{{ url_for('seo') }}">SEO</a>
+                <a class="sidebar-link{% if request.endpoint == 'competitors' %} active{% endif %}" href="{{ url_for('competitors') }}">Competitors</a>
+                <a class="sidebar-link{% if request.endpoint == 'settings' %} active{% endif %}" href="{{ url_for('settings') }}">Settings</a>
+                {% if is_admin_user %}
+                <a class="sidebar-link{% if request.endpoint and request.endpoint.startswith('admin') %} active{% endif %}" href="{{ url_for('admin_dashboard') }}">Admin</a>
+                {% endif %}
+            </nav>
+        </aside>
 
-            <div class="collapse navbar-collapse" id="mainNavbar">
-                <ul class="navbar-nav ms-auto mb-2 mb-lg-0 align-items-lg-center">
-                    <li class="nav-item">
-                        <a class="nav-link{% if request.endpoint == 'trends' %} active{% endif %}" href="{{ url_for('trends') }}">Trends</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link{% if request.endpoint == 'dashboard' %} active{% endif %}" href="{{ url_for('dashboard') }}">Dashboard</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link{% if request.endpoint == 'analytics' %} active{% endif %}" href="{{ url_for('analytics') }}">Analytics</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link{% if request.endpoint == 'seo' %} active{% endif %}" href="{{ url_for('seo') }}">SEO</a>
-                    </li>
-                    {% if is_admin_user %}
-                    <li class="nav-item">
-                        <a class="nav-link{% if request.endpoint == 'admin_dashboard' %} active{% endif %}" href="{{ url_for('admin_dashboard') }}">Admin</a>
-                    </li>
+        <div class="app-main-wrap">
+            <header class="app-topbar">
+                <div class="d-flex align-items-center gap-2">
+                    <a class="d-flex d-lg-none align-items-center gap-2 fw-bold text-decoration-none" href="{{ url_for('home') }}" style="color: var(--text-primary);">
+                        <img src="{{ url_for('static', filename='images/logo.png') }}" alt="Creovue Logo" width="28" height="28" class="rounded-circle">
+                        <span>Creovue</span>
+                    </a>
+                    {% if current_user and user_profile and user_profile.channel_ids %}
+                    <form method="POST" action="{{ url_for('dashboard') }}" class="d-none d-md-flex align-items-center gap-2">
+                        <label for="topbar-channel-select" class="visually-hidden">Active Channel</label>
+                        <select id="topbar-channel-select" name="channel_id" class="form-select form-select-sm" style="min-height: 36px; width: auto;" onchange="this.form.submit()">
+                            {% for cid in user_profile.channel_ids %}
+                            <option value="{{ cid }}" {% if cid == user_profile.active_channel_id %}selected{% endif %}>{{ cid }}</option>
+                            {% endfor %}
+                        </select>
+                        <input type="hidden" name="action" value="save">
+                    </form>
                     {% endif %}
+                </div>
+
+                <div class="d-flex align-items-center gap-2">
+                    <button id="theme-toggle-btn" type="button" class="btn btn-outline-secondary btn-sm" aria-label="Switch theme">Light</button>
                     {% if current_user %}
-                    <li class="nav-item ms-lg-3">
-                        <span class="navbar-text small me-2">{{ current_user.name or current_user.email }}</span>
-                    </li>
-                    <li class="nav-item">
-                        <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('logout') }}">Sign Out</a>
-                    </li>
+                    <span class="small text-muted d-none d-sm-inline">{{ current_user.name or current_user.email }}</span>
+                    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('logout') }}">Sign Out</a>
                     {% else %}
-                    <li class="nav-item ms-lg-3">
-                        <a class="btn btn-primary btn-sm" href="{{ url_for('login') }}">Sign In</a>
-                    </li>
+                    <a class="btn btn-primary btn-sm" href="{{ url_for('login') }}">Sign In</a>
                     {% endif %}
-                </ul>
-            </div>
+                </div>
+            </header>
+
+            <main id="main-content" class="app-content" role="main">
+                {% block content %}{% endblock %}
+            </main>
+
+            <footer class="app-footer d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <span>&copy; 2026 Creovue. Powered by YouTube Data API v3.</span>
+                <div class="d-flex gap-3">
+                    <a href="{{ url_for('privacy') }}">Privacy</a>
+                    <a href="{{ url_for('terms') }}">Terms</a>
+                </div>
+            </footer>
         </div>
+    </div>
+
+    <nav class="mobile-tab-bar" aria-label="Mobile Navigation">
+        <a class="mobile-tab-link{% if request.endpoint == 'trends' %} active{% endif %}" href="{{ url_for('trends') }}">Trends</a>
+        <a class="mobile-tab-link{% if request.endpoint == 'dashboard' %} active{% endif %}" href="{{ url_for('dashboard') }}">Dashboard</a>
+        <a class="mobile-tab-link{% if request.endpoint == 'analytics' %} active{% endif %}" href="{{ url_for('analytics') }}">Analytics</a>
+        <a class="mobile-tab-link{% if request.endpoint == 'seo' %} active{% endif %}" href="{{ url_for('seo') }}">SEO</a>
+        <a class="mobile-tab-link{% if request.endpoint == 'settings' %} active{% endif %}" href="{{ url_for('settings') }}">Settings</a>
     </nav>
 
-    <main class="container my-5" role="main" aria-label="Page Content">
-        {% block content %}{% endblock %}
-    </main>
-
-    <footer class="bg-light text-center py-3 small border-top mt-auto">
-        <div class="container">
-            &copy; {{ moment().format('YYYY') }} Creovue. All rights reserved.
-        </div>
-    </footer>
-
-    <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.8/dist/umd/popper.min.js" integrity="sha384-I7E8VVD/ismYTF4hNIPjVp/Zjvgyol6VFvRkX/vR+Vc4jQkC+hVqc2pM8ODewa9r" crossorigin="anonymous"></script>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.6/dist/js/bootstrap.min.js" integrity="sha384-RuyvpeZCxMJCqVUGFI0Do1mQrods/hhxYlcVfGPOfQtPJh0JCw12tUAZ/Mv10S7D" crossorigin="anonymous"></script>
-    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.6/dist/js/bootstrap.bundle.min.js" integrity="sha384-j1CDi7MgGQ12Z7Qab0qlWQ/Qqz24Gc6BM0thvEMVjHnfYGF0rmFCozFSxQBxwHKO" crossorigin="anonymous" defer></script>
+    <script src="{{ url_for('static', filename='js/main.js') }}" defer></script>
     {% if request.path == "/trends" %}
-        <script src="{{ url_for('static', filename='js/trends.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/trends.js') }}" defer></script>
     {% endif %}
-
-    {{ moment.include_moment() }}
     {% block scripts %}{% endblock %}
 </body>
 </html>

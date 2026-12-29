@@ -170,3 +170,35 @@ def test_admin_access_control(client, monkeypatch):
     assert b"Configuration saved" in save_resp.data
     assert b"AIzaSyTestSecretKey9876" not in save_resp.data
     assert b"9876" in save_resp.data
+
+
+def test_pwa_seo_legal_and_security_headers(client):
+    for path in ["/favicon.ico", "/manifest.json", "/sw.js", "/offline", "/robots.txt", "/sitemap.xml", "/privacy", "/terms"]:
+        resp = client.get(path)
+        assert resp.status_code == 200, f"Expected 200 for {path}, got {resp.status_code}"
+
+    home = client.get("/")
+    assert home.headers.get("X-Content-Type-Options") == "nosniff"
+    assert "Content-Security-Policy" in home.headers
+    assert "Referrer-Policy" in home.headers
+    assert "Permissions-Policy" in home.headers
+
+    csv_resp = client.get("/trends/export.csv?region=US")
+    assert csv_resp.status_code == 200
+    assert "text/csv" in csv_resp.content_type
+
+
+def test_competitors_and_settings_require_auth_and_work_signed_in(client):
+    for path in ["/competitors", "/settings"]:
+        anon = client.get(path, follow_redirects=False)
+        assert anon.status_code == 302
+        assert "/login" in anon.headers["Location"]
+
+    with client.session_transaction() as sess:
+        sess["user"] = {"uid": "u1", "email": "creator@example.com", "name": "Creator"}
+
+    assert client.get("/competitors").status_code == 200
+    assert client.get("/settings").status_code == 200
+    save_pref = client.post("/settings", data={"default_region": "GB"})
+    assert save_pref.status_code == 200
+    assert b"Saved default region (GB)" in save_pref.data

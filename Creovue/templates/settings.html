@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+
+{% block title %}Settings | Creovue{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <h1 class="h3 mb-1">Account &amp; Preferences</h1>
+    <p class="text-muted small mb-0">Manage your default region, connected channels, and account data.</p>
+</div>
+
+{% if message %}
+<div class="alert alert-success" role="alert">{{ message }}</div>
+{% endif %}
+
+<div class="card p-4 mb-4">
+    <h2 class="h5 mb-3">Regional Preference</h2>
+    <form method="POST" action="{{ url_for('settings') }}" class="row g-3 align-items-end">
+        <div class="col-md-6">
+            <label for="default-region" class="form-label small fw-semibold">Default Trends Region</label>
+            <select id="default-region" name="default_region" class="form-select">
+                {% for region in regions %}
+                <option value="{{ region.code }}" {% if profile and region.code == profile.default_region %}selected{% endif %}>{{ region.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-3">
+            <button type="submit" class="btn btn-primary w-100">Save Preferences</button>
+        </div>
+    </form>
+</div>
+
+<div class="card p-4 border-danger">
+    <h2 class="h5 text-danger mb-2">Delete Account &amp; Data</h2>
+    <p class="text-muted small mb-3">Permanently removes your saved channel IDs and profile from Cloud Firestore and signs you out.</p>
+    <form method="POST" action="{{ url_for('delete_account') }}" onsubmit="return confirm('Delete your Creovue account and all saved channel data?');">
+        <button type="submit" class="btn btn-outline-danger">Delete My Account</button>
+    </form>
+</div>
+{% endblock %}

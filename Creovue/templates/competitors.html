@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+
+{% block title %}Competitor Comparison | Creovue{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <h1 class="h3 mb-1">Competitor Comparison</h1>
+    <p class="text-muted small mb-0">Compare two YouTube channels side-by-side using live YouTube Data API v3 metrics.</p>
+</div>
+
+{% if error %}
+<div class="alert alert-danger" role="alert" aria-live="polite">{{ error }}</div>
+{% endif %}
+
+<div class="card p-3 mb-4">
+    <form method="POST" action="{{ url_for('competitors') }}" class="row g-3 align-items-end">
+        <div class="col-md-5">
+            <label for="channel-a" class="form-label small fw-semibold">Channel A (ID)</label>
+            <input type="text" id="channel-a" name="channel_a" class="form-control" placeholder="UC..." value="{{ channel_a }}" required>
+        </div>
+        <div class="col-md-5">
+            <label for="channel-b" class="form-label small fw-semibold">Channel B (ID)</label>
+            <input type="text" id="channel-b" name="channel_b" class="form-control" placeholder="UC..." value="{{ channel_b }}" required>
+        </div>
+        <div class="col-md-2">
+            <button type="submit" class="btn btn-primary w-100">Compare</button>
+        </div>
+    </form>
+</div>
+
+{% if comparison %}
+<div class="row g-4">
+    {% for label, ch in [("Channel A", comparison.channel_a), ("Channel B", comparison.channel_b)] %}
+    <div class="col-md-6">
+        <div class="card h-100 p-4">
+            <div class="d-flex align-items-center gap-3 mb-3">
+                {% if ch.thumbnail %}
+                <img src="{{ ch.thumbnail }}" alt="{{ ch.channel_title }}" class="channel-avatar" width="44" height="44">
+                {% endif %}
+                <div>
+                    <div class="text-muted small">{{ label }}</div>
+                    <h2 class="h5 mb-0">{{ ch.channel_title }}</h2>
+                </div>
+            </div>
+            <div class="row g-2 tabular-nums">
+                <div class="col-6"><div class="text-muted small">Subscribers</div><div class="fw-bold">{{ "{:,}".format(ch.subscribers) }}</div></div>
+                <div class="col-6"><div class="text-muted small">Total Views</div><div class="fw-bold">{{ "{:,}".format(ch.views) }}</div></div>
+                <div class="col-6"><div class="text-muted small">Videos</div><div class="fw-bold">{{ "{:,}".format(ch.videos) }}</div></div>
+                <div class="col-6"><div class="text-muted small">Recent Engagement</div><div class="fw-bold">{{ ch.engagement_rate }}%</div></div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

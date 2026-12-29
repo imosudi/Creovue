@@ -1,55 +1,85 @@
-
-
 {% extends "base.html" %}
 
-{% block title %}SEO Recommendations - Creovue{% endblock %}
+{% block title %}SEO Recommendations | Creovue{% endblock %}
 
 {% block content %}
+<div class="mb-4">
+    <h1 class="h3 mb-1">Keyword Research &amp; Video SEO</h1>
+    <p class="text-muted small mb-0">Generate tag ideas, search-intent variations, and optimization tips with copy-ready actions.</p>
+</div>
+
 {% if error %}
-    <div class="alert alert-danger" role="alert">{{ error }}</div>
+<div class="alert alert-danger" role="alert" aria-live="polite">{{ error }}</div>
 {% endif %}
 
-<div class="row mb-4">
-    <div class="col">
-        <h2 class="mb-3">Keyword Research & SEO Recommendations</h2>
-        <p class="text-muted">Optimise your content using smart keyword suggestions and video metadata recommendations.</p>
-    </div>
+<div class="card p-3 mb-4">
+    <form method="POST" action="{{ url_for('seo') }}" class="row g-2 align-items-end">
+        <div class="col-md-9">
+            <label for="seo-keyword" class="form-label small fw-semibold">Target Keyword</label>
+            <input type="text" id="seo-keyword" name="keyword" class="form-control"
+                   placeholder="e.g. python flask tutorial"
+                   value="{{ recommendations.primary_keyword if recommendations else '' }}" required>
+        </div>
+        <div class="col-md-3">
+            <button class="btn btn-primary w-100" type="submit">Analyse Keyword</button>
+        </div>
+    </form>
 </div>
 
-<!-- Keyword Input Section -->
-<div class="row mb-4">
-    <div class="col-md-8">
-        <form method="POST" action="{{ url_for('seo') }}">
-            <div class="input-group">
-                <input type="text" name="keyword" class="form-control" placeholder="Enter keyword..." required>
-                <button class="btn btn-primary" type="submit">Analyse</button>
+{% if recommendations and not recommendations.get("error") %}
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>Recommended Tags ({{ recommendations.tags | length }})</span>
+                <button type="button" class="btn btn-outline-secondary btn-sm"
+                        data-copy-text="{{ recommendations.tags | join(', ') }}">Copy All</button>
             </div>
-        </form>
+            <div class="card-body">
+                <div class="d-flex flex-wrap gap-2">
+                    {% for tag in recommendations.tags %}
+                    <button type="button" class="keyword-badge border-0" data-copy-text="{{ tag }}" title="Click to copy">
+                        {{ tag }} <span class="text-muted small">({{ tag | length }})</span>
+                    </button>
+                    {% else %}
+                    <p class="text-muted mb-0">No tag suggestions returned.</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
     </div>
-</div>
 
-<!-- Results Section -->
-<div class="row">
-    <div class="col">
-        {% if recommendations %}
-            <h5 class="mt-4">Recommended Tags:</h5>
-            <ul class="list-group list-group-flush mb-4">
-                {% for tag in recommendations.tags %}
-                    <li class="list-group-item">{{ tag }}</li>
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>Title Variations</span>
+                <span class="text-muted small">Recommended &le;60 chars</span>
+            </div>
+            <ul class="list-group list-group-flush">
+                {% for var in recommendations.variations %}
+                <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+                    <span>{{ var }} <span class="text-muted small tabular-nums">({{ var | length }} chars)</span></span>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-copy-text="{{ var }}">Copy</button>
+                </li>
                 {% endfor %}
             </ul>
+        </div>
+    </div>
 
-            <h5>SEO Tips:</h5>
-            <ul class="list-group list-group-numbered">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">Optimization Checklist</div>
+            <ol class="list-group list-group-flush list-group-numbered">
                 {% for tip in recommendations.tips %}
-                    <li class="list-group-item">{{ tip }}</li>
+                <li class="list-group-item">{{ tip }}</li>
                 {% endfor %}
-            </ul>
-        {% else %}
-            <p class="text-muted">No recommendations available yet. Enter a keyword to begin analysis.</p>
-        {% endif %}
+            </ol>
+        </div>
     </div>
 </div>
+{% elif not error %}
+<div class="card p-4 text-center text-muted">
+    Enter a topic or keyword above to generate YouTube SEO recommendations.
+</div>
+{% endif %}
 {% endblock %}
-
-

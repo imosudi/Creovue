@@ -2,116 +2,133 @@
 {% block title %}{{ page_title }} | Creovue{% endblock %}
 
 {% block content %}
-<div class="container-fluid py-4">
-    <div class="row mb-4">
-        <div class="col">
-            <h2 class="mb-3">{{ page_title }}</h2>
-            <p class="text-muted">Live YouTube Data API v3 trend insights by region and category.</p>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h1 class="h3 mb-1">{{ page_title }}</h1>
+        <p class="text-muted small mb-0">Live YouTube Data API v3 trend insights by region and category.</p>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+        <span id="last-updated" class="text-muted small">{% if updated_at %}Updated {{ updated_at }}{% endif %}</span>
+        <a id="export-csv-btn" href="{{ url_for('trends_export_csv', region=default_region) }}" class="btn btn-outline-secondary btn-sm">Export CSV</a>
+    </div>
+</div>
+
+<div id="trends-error" class="alert alert-warning {% if not error %}d-none{% endif %} d-flex justify-content-between align-items-center" role="alert" aria-live="polite">
+    <span id="trends-error-text">{{ error or '' }}</span>
+    <button id="retry-trends-btn" type="button" class="btn btn-sm btn-outline-dark ms-2">Retry</button>
+</div>
+
+<div class="card p-3 mb-4">
+    <div class="row align-items-end g-3">
+        <div class="col-12 col-md-3">
+            <label for="region-select" class="form-label small fw-semibold">Region</label>
+            <select id="region-select" class="form-select">
+                {% for region in regions %}
+                <option value="{{ region.code }}" {% if region.code == default_region %}selected{% endif %}>{{ region.name }}</option>
+                {% endfor %}
+            </select>
         </div>
-        <div class="col-auto">
-            <div id="last-updated" class="text-muted small">{% if updated_at %}Updated {{ updated_at }}{% endif %}</div>
+        <div class="col-12 col-md-3">
+            <label for="category-select" class="form-label small fw-semibold">Category</label>
+            <select id="category-select" class="form-select">
+                <option value="">All Categories</option>
+                {% for category in categories %}
+                <option value="{{ category.id }}">{{ category.title }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-12 col-md-4">
+            <label for="keyword-search" class="form-label small fw-semibold">Filter Keywords</label>
+            <input type="search" id="keyword-search" class="form-control" placeholder="Filter visible keywords...">
+        </div>
+        <div class="col-12 col-md-2">
+            <button id="refresh-data" type="button" class="btn btn-primary w-100">Refresh</button>
+        </div>
+    </div>
+</div>
+
+<div id="trends-skeleton" class="row g-4 mb-4 d-none" aria-hidden="true">
+    <div class="col-lg-4"><div class="card p-4"><div class="skeleton mb-2"></div><div class="skeleton w-75"></div></div></div>
+    <div class="col-lg-4"><div class="card p-4"><div class="skeleton mb-2"></div><div class="skeleton w-50"></div></div></div>
+    <div class="col-lg-4"><div class="card p-4"><div class="skeleton mb-2"></div><div class="skeleton w-75"></div></div></div>
+</div>
+
+<div class="row g-4">
+    <div class="col-md-6 col-lg-4">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>Trending Keywords</span>
+                <span class="badge bg-primary">Live</span>
+            </div>
+            <div class="card-body">
+                <div id="keywords-container" class="d-flex flex-wrap gap-2">
+                    {% for keyword in trending_keywords %}
+                    <span class="keyword-badge tabular-nums" title="Score: {{ keyword.trend_score }}">
+                        {{ keyword.name | truncate(30) }}
+                    </span>
+                    {% else %}
+                    <p class="text-muted mb-0">No keyword data available.</p>
+                    {% endfor %}
+                </div>
+            </div>
         </div>
     </div>
 
-    {% if error %}
-    <div id="trends-error" class="alert alert-warning" role="alert">{{ error }}</div>
-    {% else %}
-    <div id="trends-error" class="alert alert-warning d-none" role="alert"></div>
-    {% endif %}
-
-    <div class="filter-section mb-4">
-        <div class="row align-items-end g-3">
-            <div class="col-md-4">
-                <label for="region-select" class="form-label">Region</label>
-                <select id="region-select" class="form-select">
-                    {% for region in regions %}
-                    <option value="{{ region.code }}" {% if region.code == default_region %}selected{% endif %}>{{ region.name }}</option>
-                    {% endfor %}
-                </select>
+    <div class="col-md-6 col-lg-4">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>Category Distribution</span>
+                <button id="toggle-cat-table" type="button" class="btn btn-outline-secondary btn-sm">Table</button>
             </div>
-            <div class="col-md-4">
-                <label for="category-select" class="form-label">Category</label>
-                <select id="category-select" class="form-select">
-                    <option value="">All Categories</option>
-                    {% for category in categories %}
-                    <option value="{{ category.id }}">{{ category.title }}</option>
+            <div class="card-body">
+                <div id="category-chart-wrap" style="min-height: 220px;">
+                    <canvas id="categoryChart" aria-label="Category Distribution Chart" role="img"></canvas>
+                </div>
+                <ul id="category-list" class="list-group list-group-flush d-none mt-2">
+                    {% for category in category_distribution %}
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <span>{{ category.name }}</span>
+                        <span class="badge bg-success tabular-nums">{{ category.percentage }}%</span>
+                    </li>
+                    {% else %}
+                    <li class="list-group-item text-muted">No category distribution available.</li>
                     {% endfor %}
-                </select>
-            </div>
-            <div class="col-md-4">
-                <button id="refresh-data" class="btn btn-primary w-100">Refresh Data</button>
+                </ul>
             </div>
         </div>
     </div>
 
-    <div class="row">
-        <div class="col-md-6 col-lg-4 mb-4">
-            <div class="card trend-card h-100">
-                <div class="card-header d-flex justify-content-between align-items-center">
-                    <h5 class="mb-0">Trending Keywords</h5>
-                    <span class="badge bg-info">Live</span>
-                </div>
-                <div class="card-body">
-                    <div id="keywords-container" class="d-flex flex-wrap gap-2">
-                        {% for keyword in trending_keywords %}
-                        <span class="keyword-badge bg-primary text-white px-3 py-1 rounded"
-                              title="Trend score: {{ keyword.trend_score }}">
-                            {{ keyword.name | truncate(30) }}
-                        </span>
-                        {% else %}
-                        <p class="text-muted mb-0">No keyword data available.</p>
-                        {% endfor %}
-                    </div>
-                </div>
+    <div class="col-md-12 col-lg-4">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>Top Channels</span>
+                <span class="badge bg-secondary">Ranked</span>
             </div>
-        </div>
-
-        <div class="col-md-6 col-lg-4 mb-4">
-            <div class="card trend-card h-100">
-                <div class="card-header d-flex justify-content-between align-items-center">
-                    <h5 class="mb-0">Category Distribution</h5>
-                    <span class="badge bg-secondary">Overview</span>
-                </div>
-                <div class="card-body">
-                    <ul id="category-list" class="list-group list-group-flush">
-                        {% for category in category_distribution %}
-                        <li class="list-group-item d-flex justify-content-between align-items-center">
-                            {{ category.name }}
-                            <span class="badge bg-success">{{ category.percentage }}%</span>
-                        </li>
-                        {% else %}
-                        <li class="list-group-item text-muted">No category distribution available.</li>
-                        {% endfor %}
-                    </ul>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-md-12 col-lg-4 mb-4">
-            <div class="card trend-card h-100">
-                <div class="card-header d-flex justify-content-between align-items-center">
-                    <h5 class="mb-0">Top Channels</h5>
-                    <span class="badge bg-warning text-dark">Trending</span>
-                </div>
-                <div class="card-body">
-                    <ul id="channels-list" class="list-group list-group-flush">
-                        {% for channel in top_channels %}
-                        <li class="list-group-item d-flex align-items-center">
-                            {% if channel.avatar_url %}
-                            <img src="{{ channel.avatar_url }}" alt="{{ channel.name }}" class="channel-avatar me-3" width="40" height="40">
-                            {% endif %}
-                            <div>
-                                <div><strong>{{ channel.name }}</strong></div>
-                                <div class="text-muted small">{{ channel.subscribers }} subscribers</div>
-                            </div>
-                        </li>
-                        {% else %}
-                        <li class="list-group-item text-muted">No top channel data available.</li>
-                        {% endfor %}
-                    </ul>
-                </div>
+            <div class="card-body">
+                <ul id="channels-list" class="list-group list-group-flush">
+                    {% for channel in top_channels %}
+                    <li class="list-group-item d-flex align-items-center gap-3">
+                        {% if channel.avatar_url %}
+                        <img src="{{ channel.avatar_url }}" alt="{{ channel.name }}" class="channel-avatar" width="40" height="40" loading="lazy">
+                        {% endif %}
+                        <div class="min-w-0">
+                            <div class="fw-semibold text-truncate">{{ channel.name }}</div>
+                            <div class="text-muted small tabular-nums">{{ channel.subscribers }} subscribers &middot; {{ channel.category }}</div>
+                        </div>
+                    </li>
+                    {% else %}
+                    <li class="list-group-item text-muted">No top channel data available.</li>
+                    {% endfor %}
+                </ul>
             </div>
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
+<script>
+  window.__INITIAL_CATEGORIES__ = {{ category_distribution | tojson }};
+</script>
 {% endblock %}

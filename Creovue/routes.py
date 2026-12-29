@@ -1,9 +1,22 @@
 """Main Flask routes for Creovue."""
 
+import csv
 from datetime import datetime, timezone
+import gzip
+import io
 import logging
+import os
 
-from flask import jsonify, redirect, render_template, request, session, url_for
+from flask import (
+    Response,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    send_from_directory,
+    session,
+    url_for,
+)
 
 from Creovue import app
 from Creovue.app_secrets import (
@@ -13,6 +26,7 @@ from Creovue.app_secrets import (
 )
 from Creovue.logic import extract_keywords
 from Creovue.models.analytics import process_channel_analytics
+from Creovue.models.competitor import compare_channels
 from Creovue.models.seo import get_seo_recommendations
 from Creovue.models.trends import (
     clear_trend_cache,
@@ -27,6 +41,7 @@ from Creovue.models.trends import (
 )
 from Creovue.utils.auth import (
     admin_required,
+    delete_user_account,
     get_current_user,
     get_firestore_client,
     get_recent_events,
@@ -52,11 +67,13 @@ logger = logging.getLogger(__name__)
 
 @app.context_processor
 def inject_global_context():
-    """Expose current_user, admin flag, and public Firebase web config to templates."""
+    """Expose current_user, admin flag, user profile, and Firebase web config."""
     user = get_current_user()
+    profile = get_user_profile(user["uid"]) if user else {}
     return {
         "current_user": user,
         "is_admin_user": is_admin(user),
+        "user_profile": profile,
         "firebase_config": {
             "apiKey": firebase_web_api_key or "",
             "authDomain": firebase_auth_domain
@@ -64,6 +81,104 @@ def inject_global_context():
             "projectId": firebase_project_id or "",
         },
     }
+
+
+@app.after_request
+def add_security_and_perf_headers(response):
+    """Attach security headers, static caching, and gzip compression."""
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
+    response.headers.setdefault(
+        "Content-Security-Policy",
+        "default-src 'self'; "
+        "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://www.gstatic.com https://apis.google.com; "
+        "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; "
+        "font-src 'self' https://fonts.gstatic.com https://cdn.jsdelivr.net; "
+        "img-src 'self' data: https:; "
+        "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; "
+        "frame-src https://*.firebaseapp.com https://accounts.google.com;",
+    )
+    if request.path.startswith("/static/"):
+        response.headers.setdefault("Cache-Control", "public, max-age=604800")
+
+    accept_encoding = request.headers.get("Accept-Encoding", "")
+    if (
+        "gzip" in accept_encoding.lower()
+        and response.status_code == 200
+        and not response.direct_passthrough
+        and "Content-Encoding" not in response.headers
+        and response.content_length is not None
+        and response.content_length > 512
+        and (
+            response.mimetype.startswith("text/")
+            or response.mimetype in ("application/json", "application/javascript", "application/xml")
+        )
+    ):
+        compressed = gzip.compress(response.get_data(), compresslevel=6)
+        response.set_data(compressed)
+        response.headers["Content-Encoding"] = "gzip"
+        response.headers["Vary"] = "Accept-Encoding"
+        response.headers["Content-Length"] = str(len(compressed))
+    return response
+
+
+@app.route("/favicon.ico")
+def favicon():
+    return send_from_directory(
+        os.path.join(app.root_path, "static", "images", "favicons"),
+        "favicon.ico",
+        mimetype="image/vnd.microsoft.icon",
+    )
+
+
+@app.route("/manifest.json")
+def manifest():
+    return send_from_directory(
+        os.path.join(app.root_path, "static", "images", "favicons"),
+        "manifest.json",
+        mimetype="application/manifest+json",
+    )
+
+
+@app.route("/sw.js")
+def service_worker():
+    return send_from_directory(
+        os.path.join(app.root_path, "static"),
+        "sw.js",
+        mimetype="application/javascript",
+    )
+
+
+@app.route("/offline")
+def offline():
+    return render_template("offline.html")
+
+
+@app.route("/robots.txt")
+def robots_txt():
+    base = request.url_root.rstrip("/")
+    body = f"User-agent: *\nAllow: /\nDisallow: /admin\nSitemap: {base}/sitemap.xml\n"
+    return Response(body, mimetype="text/plain")
+
+
+@app.route("/sitemap.xml")
+def sitemap_xml():
+    base = request.url_root.rstrip("/")
+    urls = ["/", "/trends", "/login", "/privacy", "/terms", "/category/age-visual"]
+    entries = "".join(f"<url><loc>{base}{u}</loc></url>" for u in urls)
+    xml = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{entries}</urlset>'
+    return Response(xml, mimetype="application/xml")
+
+
+@app.route("/privacy")
+def privacy():
+    return render_template("privacy.html")
+
+
+@app.route("/terms")
+def terms():
+    return render_template("terms.html")
 
 
 @app.route("/healthz")
@@ -325,6 +440,76 @@ def trend_data():
             "updated_at": updated_at,
         }
     )
+
+
+@app.route("/trends/export.csv")
+def trends_export_csv():
+    region = request.args.get("region") or get_default_region(req=request)
+    category = request.args.get("category") or None
+    keywords = fetch_trending_keywords(region=region, category_id=category) if get_youtube_api_key() else []
+
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["Keyword", "Trend Score", "Videos Count", "Average Views", "Region"])
+    for kw in keywords:
+        writer.writerow([kw.get("name", ""), kw.get("trend_score", 0), kw.get("videos_count", 0), kw.get("avg_views", 0), region])
+
+    return Response(
+        buf.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": f"attachment; filename=creovue-trends-{region}.csv"},
+    )
+
+
+@app.route("/competitors", methods=["GET", "POST"])
+@login_required
+def competitors():
+    comparison = None
+    error = None
+    channel_a = ""
+    channel_b = ""
+    if request.method == "POST":
+        channel_a = request.form.get("channel_a", "").strip()
+        channel_b = request.form.get("channel_b", "").strip()
+        try:
+            comparison = compare_channels(channel_a, channel_b)
+        except Exception as exc:
+            logger.warning("Competitor comparison error: %s", exc)
+            record_system_event("competitors", exc)
+            error = "Unable to compare those channels right now. Please verify both Channel IDs and try again."
+    return render_template(
+        "competitors.html",
+        comparison=comparison,
+        channel_a=channel_a,
+        channel_b=channel_b,
+        error=error,
+    )
+
+
+@app.route("/settings", methods=["GET", "POST"])
+@login_required
+def settings():
+    user = get_current_user()
+    message = None
+    if request.method == "POST":
+        default_region = request.form.get("default_region", "US").strip().upper()[:2]
+        save_user_profile(uid=user["uid"], default_region=default_region)
+        message = f"Saved default region ({default_region})."
+    profile = get_user_profile(user["uid"])
+    return render_template(
+        "settings.html",
+        profile=profile,
+        regions=get_all_regions(),
+        message=message,
+    )
+
+
+@app.route("/settings/delete-account", methods=["POST"])
+@login_required
+def delete_account():
+    user = get_current_user()
+    delete_user_account(user["uid"])
+    return redirect(url_for("home"))
 
 
 @app.route("/category/age-visual")

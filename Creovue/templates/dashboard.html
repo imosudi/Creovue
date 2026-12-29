@@ -3,25 +3,35 @@
 {% block title %}Dashboard | Creovue{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-4">
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
     <div>
-        <h2 class="mb-1">Channel Dashboard</h2>
-        <p class="text-muted mb-0">Live YouTube Data API v3 channel metrics and recent video performance.</p>
+        <h1 class="h3 mb-1">Channel Dashboard</h1>
+        <p class="text-muted small mb-0">Live YouTube Data API v3 channel metrics and recent upload performance.</p>
     </div>
+    {% if stats %}
+    <span class="text-muted small">Scope: Lifetime stats &amp; last {{ stats.recent_videos | length }} uploads</span>
+    {% endif %}
 </div>
 
 {% if message %}
 <div class="alert alert-success" role="alert">{{ message }}</div>
 {% endif %}
 {% if error %}
-<div class="alert alert-danger" role="alert">{{ error }}</div>
+<div class="alert alert-danger" role="alert" aria-live="polite">{{ error }}</div>
 {% endif %}
 
-<div class="card shadow-sm mb-4">
+{% if stats and stats.spike_detected %}
+<div class="alert alert-info d-flex justify-content-between align-items-center" role="status">
+    <span><strong>View Spike Alert:</strong> Your latest upload outperformed the recent upload average by &ge;1.5&times;.</span>
+    <a href="{{ url_for('analytics') }}" class="btn btn-sm btn-outline-primary">Inspect Analytics</a>
+</div>
+{% endif %}
+
+<div class="card mb-4">
     <div class="card-body">
         <form method="POST" action="{{ url_for('dashboard') }}" class="row g-2 align-items-end">
             <div class="col-md-8">
-                <label for="channel-id-input" class="form-label">YouTube Channel ID</label>
+                <label for="channel-id-input" class="form-label small fw-semibold">YouTube Channel ID</label>
                 <input type="text" id="channel-id-input" name="channel_id" class="form-control"
                        placeholder="UC_x5XG1OV2P6uZZ5FSM9Ttw" value="{{ active_channel or '' }}" required>
             </div>
@@ -35,7 +45,7 @@
                 How do I find my YouTube Channel ID?
             </a>
             <div class="collapse mt-2" id="channelIdHelp">
-                <div class="card card-body bg-light small">
+                <div class="card card-body small" style="background-color: var(--bg-elevated);">
                     <p class="mb-2">A YouTube Channel ID is a 24-character string starting with <code>UC</code> (different from your <code>@handle</code>). You can find yours in any of three ways:</p>
                     <ol class="mb-0 ps-3">
                         <li class="mb-1"><strong>YouTube Advanced Settings (fastest):</strong> Sign in to YouTube, open <a href="https://www.youtube.com/account_advanced" target="_blank" rel="noopener noreferrer">youtube.com/account_advanced</a>, and copy the value next to <strong>Channel ID</strong>.</li>
@@ -47,20 +57,22 @@
         </div>
 
         {% if profile and profile.channel_ids %}
-        <div class="mt-3">
-            <span class="text-muted small me-2">Saved channels:</span>
+        <div class="mt-3 d-flex flex-wrap align-items-center gap-2">
+            <span class="text-muted small">Saved channels:</span>
             {% for cid in profile.channel_ids %}
-            <form method="POST" action="{{ url_for('dashboard') }}" class="d-inline">
-                <input type="hidden" name="channel_id" value="{{ cid }}">
-                <button type="submit" name="action" value="save"
-                        class="btn btn-sm {% if cid == active_channel %}btn-secondary{% else %}btn-outline-secondary{% endif %} me-1">
-                    {{ cid }}
-                </button>
-            </form>
-            <form method="POST" action="{{ url_for('dashboard') }}" class="d-inline me-2">
-                <input type="hidden" name="channel_id" value="{{ cid }}">
-                <button type="submit" name="action" value="remove" class="btn btn-sm btn-outline-danger" title="Remove channel">&times;</button>
-            </form>
+            <div class="btn-group btn-group-sm" role="group">
+                <form method="POST" action="{{ url_for('dashboard') }}" class="d-inline">
+                    <input type="hidden" name="channel_id" value="{{ cid }}">
+                    <button type="submit" name="action" value="save"
+                            class="btn btn-sm {% if cid == active_channel %}btn-primary{% else %}btn-outline-secondary{% endif %}">
+                        {{ cid }}
+                    </button>
+                </form>
+                <form method="POST" action="{{ url_for('dashboard') }}" class="d-inline">
+                    <input type="hidden" name="channel_id" value="{{ cid }}">
+                    <button type="submit" name="action" value="remove" class="btn btn-sm btn-outline-danger" aria-label="Remove {{ cid }}">&times;</button>
+                </form>
+            </div>
             {% endfor %}
         </div>
         {% endif %}
@@ -68,47 +80,71 @@
 </div>
 
 {% if stats %}
-<div class="row text-center mb-4">
-    <div class="col-md-3 mb-3">
-        <div class="card shadow-sm h-100">
-            <div class="card-body">
-                <h6 class="text-muted">Subscribers</h6>
-                <p class="h3 fw-bold mb-0">{{ "{:,}".format(stats.subscribers) }}</p>
-            </div>
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="card h-100 p-3">
+            <div class="text-muted small">Subscribers</div>
+            <div class="kpi-value mt-1">{{ "{:,}".format(stats.subscribers) }}</div>
+            <div class="text-muted small mt-1">Lifetime total</div>
         </div>
     </div>
-    <div class="col-md-3 mb-3">
-        <div class="card shadow-sm h-100">
-            <div class="card-body">
-                <h6 class="text-muted">Total Views</h6>
-                <p class="h3 fw-bold mb-0">{{ "{:,}".format(stats.views) }}</p>
-            </div>
+    <div class="col-6 col-lg-3">
+        <div class="card h-100 p-3">
+            <div class="text-muted small">Total Views</div>
+            <div class="kpi-value mt-1">{{ "{:,}".format(stats.views) }}</div>
+            <div class="text-muted small mt-1">Lifetime total</div>
         </div>
     </div>
-    <div class="col-md-3 mb-3">
-        <div class="card shadow-sm h-100">
-            <div class="card-body">
-                <h6 class="text-muted">Videos</h6>
-                <p class="h3 fw-bold mb-0">{{ "{:,}".format(stats.videos) }}</p>
-            </div>
+    <div class="col-6 col-lg-3">
+        <div class="card h-100 p-3">
+            <div class="text-muted small">Videos</div>
+            <div class="kpi-value mt-1">{{ "{:,}".format(stats.videos) }}</div>
+            <div class="text-muted small mt-1">Public uploads</div>
         </div>
     </div>
-    <div class="col-md-3 mb-3">
-        <div class="card shadow-sm h-100">
-            <div class="card-body">
-                <h6 class="text-muted">Recent Engagement</h6>
-                <p class="h3 fw-bold mb-0">{{ stats.engagement_rate }}%</p>
-                <small class="text-muted">Spike: {{ "Yes" if stats.spike_detected else "No" }}</small>
-            </div>
+    <div class="col-6 col-lg-3">
+        <div class="card h-100 p-3">
+            <div class="text-muted small">Recent Engagement</div>
+            <div class="kpi-value mt-1">{{ stats.engagement_rate }}%</div>
+            <div class="text-muted small mt-1">Last {{ stats.recent_videos | length }} uploads</div>
         </div>
     </div>
 </div>
 
-{% if stats.plot_url %}
-<div class="card shadow-sm mb-4">
-    <div class="card-header">Recent Video Views</div>
-    <div class="card-body text-center">
-        <img src="{{ stats.plot_url }}" alt="Recent Video Views Chart" class="img-fluid">
+{% if stats.recent_videos %}
+<div class="card mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span>Recent Video Views</span>
+        <div class="d-flex gap-2">
+            <button id="toggle-dash-table" type="button" class="btn btn-outline-secondary btn-sm">Table</button>
+        </div>
+    </div>
+    <div class="card-body">
+        <div id="dash-chart-wrap" style="min-height: 260px;">
+            <canvas id="dashboardChart" aria-label="Recent Video Views Chart" role="img"></canvas>
+        </div>
+        <div id="dash-table-wrap" class="table-responsive d-none mt-2">
+            <table class="table table-sm table-striped mb-0">
+                <thead>
+                    <tr>
+                        <th>Video</th>
+                        <th>Published</th>
+                        <th class="text-end">Views</th>
+                        <th class="text-end">Likes</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for v in stats.recent_videos %}
+                    <tr>
+                        <td>{{ v.title }}</td>
+                        <td class="text-muted small">{{ v.published_at }}</td>
+                        <td class="text-end tabular-nums">{{ "{:,}".format(v.views) }}</td>
+                        <td class="text-end tabular-nums">{{ "{:,}".format(v.likes) }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
 {% endif %}
@@ -116,5 +152,64 @@
 <div class="alert alert-info" role="alert">
     Enter a YouTube Channel ID above to view your live channel metrics.
 </div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if stats and stats.recent_videos %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const videos = {{ stats.recent_videos | tojson }}.slice().reverse();
+  const canvas = document.getElementById("dashboardChart");
+  const toggleBtn = document.getElementById("toggle-dash-table");
+  const chartWrap = document.getElementById("dash-chart-wrap");
+  const tableWrap = document.getElementById("dash-table-wrap");
+  let chart = null;
+
+  function render() {
+    if (!canvas || typeof Chart === "undefined") return;
+    const isDark = document.documentElement.getAttribute("data-theme") !== "light";
+    const textColor = isDark ? "#D1D5DB" : "#334155";
+    const gridColor = isDark ? "rgba(255,255,255,0.08)" : "rgba(15,23,42,0.08)";
+    if (chart) chart.destroy();
+    chart = new Chart(canvas.getContext("2d"), {
+      type: "line",
+      data: {
+        labels: videos.map(v => v.title.length > 22 ? v.title.slice(0, 22) + "..." : v.title),
+        datasets: [{
+          label: "Views",
+          data: videos.map(v => v.views),
+          borderColor: "#3E63DD",
+          backgroundColor: "rgba(62, 99, 221, 0.2)",
+          tension: 0.35,
+          fill: true
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { labels: { color: textColor } } },
+        scales: {
+          x: { ticks: { color: textColor }, grid: { color: gridColor } },
+          y: { ticks: { color: textColor }, grid: { color: gridColor } }
+        }
+      }
+    });
+  }
+
+  if (toggleBtn) {
+    toggleBtn.addEventListener("click", function () {
+      const showTable = tableWrap.classList.contains("d-none");
+      tableWrap.classList.toggle("d-none", !showTable);
+      chartWrap.classList.toggle("d-none", showTable);
+      toggleBtn.textContent = showTable ? "Chart" : "Table";
+    });
+  }
+
+  window.addEventListener("creovue:theme-change", render);
+  render();
+});
+</script>
 {% endif %}
 {% endblock %}

@@ -1,110 +1,197 @@
 document.addEventListener("DOMContentLoaded", function () {
-    const regionSelect = document.getElementById("region-select");
-    const categorySelect = document.getElementById("category-select");
-    const refreshBtn = document.getElementById("refresh-data");
-    const errorBox = document.getElementById("trends-error");
-    const lastUpdated = document.getElementById("last-updated");
+  const regionSelect = document.getElementById("region-select");
+  const categorySelect = document.getElementById("category-select");
+  const keywordSearch = document.getElementById("keyword-search");
+  const refreshBtn = document.getElementById("refresh-data");
+  const retryBtn = document.getElementById("retry-trends-btn");
+  const errorBox = document.getElementById("trends-error");
+  const errorText = document.getElementById("trends-error-text");
+  const lastUpdated = document.getElementById("last-updated");
+  const skeleton = document.getElementById("trends-skeleton");
+  const exportCsvBtn = document.getElementById("export-csv-btn");
+  const toggleCatBtn = document.getElementById("toggle-cat-table");
+  const catChartWrap = document.getElementById("category-chart-wrap");
+  const catList = document.getElementById("category-list");
 
-    async function fetchAndUpdateData() {
-        const region = regionSelect.value;
-        const category = categorySelect.value;
-        const params = new URLSearchParams({ region });
-        if (category) params.set("category", category);
+  let allKeywords = [];
+  let latestCategories = Array.isArray(window.__INITIAL_CATEGORIES__) ? window.__INITIAL_CATEGORIES__ : [];
+  let categoryChart = null;
 
-        try {
-            const response = await fetch(`/api/trend_data?${params.toString()}`);
-            const data = await response.json();
+  function renderCategoryChart(distribution) {
+    latestCategories = distribution || [];
+    const canvas = document.getElementById("categoryChart");
+    if (!canvas || typeof Chart === "undefined") return;
 
-            if (!response.ok || data.error) {
-                errorBox.textContent = data.error || "Unable to fetch trend data.";
-                errorBox.classList.remove("d-none");
-            } else {
-                errorBox.classList.add("d-none");
-            }
+    const isDark = document.documentElement.getAttribute("data-theme") !== "light";
+    const textColor = isDark ? "#D1D5DB" : "#334155";
+    const gridColor = isDark ? "rgba(255,255,255,0.08)" : "rgba(15,23,42,0.08)";
 
-            updateKeywords(data.trending_keywords || []);
-            updateCategoryDistribution(data.category_distribution || []);
-            updateTopChannels(data.top_channels || []);
-
-            if (data.updated_at && lastUpdated) {
-                lastUpdated.textContent = `Updated ${data.updated_at}`;
-            }
-        } catch (err) {
-            errorBox.textContent = "Network error while fetching trend data.";
-            errorBox.classList.remove("d-none");
+    if (categoryChart) categoryChart.destroy();
+    const top = latestCategories.slice(0, 6);
+    categoryChart = new Chart(canvas.getContext("2d"), {
+      type: "bar",
+      data: {
+        labels: top.map((c) => c.name),
+        datasets: [{
+          label: "Share (%)",
+          data: top.map((c) => c.percentage),
+          backgroundColor: ["#3E63DD", "#A259FF", "#22C55E", "#F59E0B", "#06B6D4", "#EC4899"],
+          borderRadius: 6
+        }]
+      },
+      options: {
+        indexAxis: "y",
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { ticks: { color: textColor }, grid: { color: gridColor } },
+          y: { ticks: { color: textColor }, grid: { display: false } }
         }
-    }
+      }
+    });
+  }
 
-    function updateKeywords(keywords) {
-        const container = document.getElementById("keywords-container");
-        container.innerHTML = "";
-        if (!keywords.length) {
-            container.innerHTML = '<p class="text-muted mb-0">No keyword data available.</p>';
-            return;
-        }
-        keywords.forEach(kw => {
-            const span = document.createElement("span");
-            span.className = "keyword-badge bg-primary text-white px-3 py-1 rounded";
-            span.textContent = kw.name;
-            container.appendChild(span);
-        });
-    }
+  function updateKeywords(keywords) {
+    allKeywords = keywords || [];
+    const filterTerm = (keywordSearch && keywordSearch.value ? keywordSearch.value : "").trim().toLowerCase();
+    const filtered = filterTerm
+      ? allKeywords.filter((kw) => (kw.name || "").toLowerCase().includes(filterTerm))
+      : allKeywords;
 
-    function updateCategoryDistribution(distribution) {
-        const list = document.getElementById("category-list");
-        list.innerHTML = "";
-        if (!distribution.length) {
-            list.innerHTML = '<li class="list-group-item text-muted">No category distribution available.</li>';
-            return;
-        }
-        distribution.forEach(cat => {
-            const item = document.createElement("li");
-            item.className = "list-group-item d-flex justify-content-between align-items-center";
-            const nameNode = document.createTextNode(cat.name);
-            const badge = document.createElement("span");
-            badge.className = "badge bg-success";
-            badge.textContent = `${cat.percentage}%`;
-            item.appendChild(nameNode);
-            item.appendChild(badge);
-            list.appendChild(item);
-        });
+    const container = document.getElementById("keywords-container");
+    container.replaceChildren();
+    if (!filtered.length) {
+      const p = document.createElement("p");
+      p.className = "text-muted mb-0";
+      p.textContent = filterTerm ? "No matching keywords found." : "No keyword data available.";
+      container.appendChild(p);
+      return;
     }
+    filtered.forEach((kw) => {
+      const span = document.createElement("span");
+      span.className = "keyword-badge tabular-nums";
+      span.title = `Score: ${kw.trend_score || 0}`;
+      span.textContent = kw.name || "";
+      container.appendChild(span);
+    });
+  }
 
-    function updateTopChannels(channels) {
-        const list = document.getElementById("channels-list");
-        list.innerHTML = "";
-        if (!channels.length) {
-            list.innerHTML = '<li class="list-group-item text-muted">No top channel data available.</li>';
-            return;
-        }
-        channels.forEach(channel => {
-            const item = document.createElement("li");
-            item.className = "list-group-item d-flex align-items-center";
-            if (channel.avatar_url) {
-                const img = document.createElement("img");
-                img.src = channel.avatar_url;
-                img.alt = channel.name;
-                img.width = 40;
-                img.height = 40;
-                img.className = "channel-avatar me-3";
-                item.appendChild(img);
-            }
-            const info = document.createElement("div");
-            const title = document.createElement("div");
-            const strong = document.createElement("strong");
-            strong.textContent = channel.name;
-            title.appendChild(strong);
-            const subs = document.createElement("div");
-            subs.className = "text-muted small";
-            subs.textContent = `${channel.subscribers} subscribers`;
-            info.appendChild(title);
-            info.appendChild(subs);
-            item.appendChild(info);
-            list.appendChild(item);
-        });
+  function updateCategoryDistribution(distribution) {
+    catList.replaceChildren();
+    if (!distribution || !distribution.length) {
+      const li = document.createElement("li");
+      li.className = "list-group-item text-muted";
+      li.textContent = "No category distribution available.";
+      catList.appendChild(li);
+      renderCategoryChart([]);
+      return;
     }
+    distribution.forEach((cat) => {
+      const item = document.createElement("li");
+      item.className = "list-group-item d-flex justify-content-between align-items-center";
+      const nameSpan = document.createElement("span");
+      nameSpan.textContent = cat.name || "";
+      const badge = document.createElement("span");
+      badge.className = "badge bg-success tabular-nums";
+      badge.textContent = `${cat.percentage}%`;
+      item.appendChild(nameSpan);
+      item.appendChild(badge);
+      catList.appendChild(item);
+    });
+    renderCategoryChart(distribution);
+  }
 
-    regionSelect.addEventListener("change", fetchAndUpdateData);
-    categorySelect.addEventListener("change", fetchAndUpdateData);
-    refreshBtn.addEventListener("click", fetchAndUpdateData);
+  function updateTopChannels(channels) {
+    const list = document.getElementById("channels-list");
+    list.replaceChildren();
+    if (!channels || !channels.length) {
+      const li = document.createElement("li");
+      li.className = "list-group-item text-muted";
+      li.textContent = "No top channel data available.";
+      list.appendChild(li);
+      return;
+    }
+    channels.forEach((channel) => {
+      const item = document.createElement("li");
+      item.className = "list-group-item d-flex align-items-center gap-3";
+      if (channel.avatar_url) {
+        const img = document.createElement("img");
+        img.src = channel.avatar_url;
+        img.alt = channel.name || "Channel avatar";
+        img.width = 40;
+        img.height = 40;
+        img.loading = "lazy";
+        img.className = "channel-avatar";
+        item.appendChild(img);
+      }
+      const info = document.createElement("div");
+      info.className = "min-w-0";
+      const title = document.createElement("div");
+      title.className = "fw-semibold text-truncate";
+      title.textContent = channel.name || "";
+      const subs = document.createElement("div");
+      subs.className = "text-muted small tabular-nums";
+      subs.textContent = `${channel.subscribers || "0"} subscribers${channel.category ? " · " + channel.category : ""}`;
+      info.appendChild(title);
+      info.appendChild(subs);
+      item.appendChild(info);
+      list.appendChild(item);
+    });
+  }
+
+  async function fetchAndUpdateData() {
+    const region = regionSelect.value;
+    const category = categorySelect.value;
+    const params = new URLSearchParams({ region });
+    if (category) params.set("category", category);
+
+    const nextUrl = `${window.location.pathname}?${params.toString()}`;
+    window.history.replaceState({}, "", nextUrl);
+    if (exportCsvBtn) exportCsvBtn.href = `/trends/export.csv?${params.toString()}`;
+
+    if (skeleton) skeleton.classList.remove("d-none");
+    try {
+      const response = await fetch(`/api/trend_data?${params.toString()}`);
+      const data = await response.json();
+
+      if (!response.ok || data.error) {
+        errorText.textContent = data.error || "Unable to fetch trend data.";
+        errorBox.classList.remove("d-none");
+      } else {
+        errorBox.classList.add("d-none");
+      }
+
+      updateKeywords(data.trending_keywords || []);
+      updateCategoryDistribution(data.category_distribution || []);
+      updateTopChannels(data.top_channels || []);
+
+      if (data.updated_at && lastUpdated) {
+        lastUpdated.textContent = `Updated ${data.updated_at}`;
+      }
+    } catch (err) {
+      errorText.textContent = "Network error while fetching trend data.";
+      errorBox.classList.remove("d-none");
+    } finally {
+      if (skeleton) skeleton.classList.add("d-none");
+    }
+  }
+
+  if (toggleCatBtn) {
+    toggleCatBtn.addEventListener("click", function () {
+      const showingTable = !catList.classList.contains("d-none");
+      catList.classList.toggle("d-none", showingTable);
+      catChartWrap.classList.toggle("d-none", !showingTable);
+      toggleCatBtn.textContent = showingTable ? "Table" : "Chart";
+    });
+  }
+
+  if (keywordSearch) keywordSearch.addEventListener("input", () => updateKeywords(allKeywords));
+  regionSelect.addEventListener("change", fetchAndUpdateData);
+  categorySelect.addEventListener("change", fetchAndUpdateData);
+  refreshBtn.addEventListener("click", fetchAndUpdateData);
+  if (retryBtn) retryBtn.addEventListener("click", fetchAndUpdateData);
+
+  window.addEventListener("creovue:theme-change", () => renderCategoryChart(latestCategories));
+  renderCategoryChart(latestCategories);
 });

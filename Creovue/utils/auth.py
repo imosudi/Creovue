@@ -263,3 +263,20 @@ def remove_user_channel(uid, channel_id):
         session["local_profiles"] = profiles
 
     return {**existing, **update}
+
+
+def delete_user_account(uid):
+    """Delete a user's Firestore profile and attempt Firebase Auth user deletion."""
+    db = get_firestore_client()
+    if db is not None:
+        db.collection("users").document(uid).delete()
+    app = _get_firebase_app()
+    if app is not None:
+        try:
+            from firebase_admin import auth as firebase_auth
+
+            firebase_auth.delete_user(uid, app=app)
+        except Exception as exc:
+            logger.warning("Could not delete Firebase Auth user %s: %s", uid, exc)
+    session.clear()
+    return True

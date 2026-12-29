@@ -3,78 +3,133 @@
 {% block title %}Analytics | Creovue{% endblock %}
 
 {% block content %}
-<div class="container py-4">
-    <h2 class="mb-4">Video Performance Analytics</h2>
-
-    {% if error %}
-    <div class="alert alert-warning" role="alert">
-        {{ error }}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h1 class="h3 mb-1">Video Performance Analytics</h1>
+        <p class="text-muted small mb-0">Channel totals and recent upload view breakdown.</p>
     </div>
-    {% elif analytics %}
-    <div class="row text-center mb-4">
-        <div class="col-md-4 mb-3">
-            <div class="card shadow-sm h-100">
-                <div class="card-body">
-                    <h5 class="card-title">Total Views</h5>
-                    <p class="display-6 fw-bold">{{ "{:,}".format(analytics.views) }}</p>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-4 mb-3">
-            <div class="card shadow-sm h-100">
-                <div class="card-body">
-                    <h5 class="card-title">Subscribers</h5>
-                    <p class="display-6 fw-bold">{{ "{:,}".format(analytics.subscribers) }}</p>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-4 mb-3">
-            <div class="card shadow-sm h-100">
-                <div class="card-body">
-                    <h5 class="card-title">Recent Engagement Rate</h5>
-                    <p class="display-6 fw-bold">{{ analytics.engagement_rate }}%</p>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    {% if chart_data["labels"] %}
-    <div class="my-5">
-        <h4>Recent Video Views</h4>
-        <canvas id="analyticsChart" width="600" height="300" aria-label="Recent Video Views Chart" role="img"></canvas>
-    </div>
-    {% else %}
-    <div class="alert alert-info" role="alert">No recent public uploads found for this channel.</div>
-    {% endif %}
+    {% if analytics %}
+    <span class="text-muted small">Channel: <code>{{ active_channel }}</code></span>
     {% endif %}
 </div>
+
+{% if error %}
+<div class="alert alert-warning" role="alert" aria-live="polite">{{ error }}</div>
+{% elif analytics %}
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card h-100 p-3">
+            <div class="text-muted small">Total Views</div>
+            <div class="kpi-value mt-1">{{ "{:,}".format(analytics.views) }}</div>
+            <div class="text-muted small mt-1">Lifetime total</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card h-100 p-3">
+            <div class="text-muted small">Subscribers</div>
+            <div class="kpi-value mt-1">{{ "{:,}".format(analytics.subscribers) }}</div>
+            <div class="text-muted small mt-1">Lifetime total</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card h-100 p-3">
+            <div class="text-muted small">Recent Engagement Rate</div>
+            <div class="kpi-value mt-1">{{ analytics.engagement_rate }}%</div>
+            <div class="text-muted small mt-1">Likes + comments / views</div>
+        </div>
+    </div>
+</div>
+
+{% if chart_data["labels"] %}
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span>Recent Uploads View Count</span>
+        <button id="toggle-analytics-table" type="button" class="btn btn-outline-secondary btn-sm">Table</button>
+    </div>
+    <div class="card-body">
+        <div id="analytics-chart-wrap" style="min-height: 280px;">
+            <canvas id="analyticsChart" aria-label="Recent Video Views Chart" role="img"></canvas>
+        </div>
+        <div id="analytics-table-wrap" class="table-responsive d-none mt-2">
+            <table class="table table-sm table-striped mb-0">
+                <thead>
+                    <tr>
+                        <th>Video</th>
+                        <th class="text-end">Views</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for i in range(chart_data["labels"] | length) %}
+                    <tr>
+                        <td>{{ chart_data["labels"][i] }}</td>
+                        <td class="text-end tabular-nums">{{ "{:,}".format(chart_data["values"][i]) }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% else %}
+<div class="alert alert-info" role="alert">No recent public uploads found for this channel.</div>
+{% endif %}
+{% endif %}
 {% endblock %}
 
 {% block scripts %}
 {% if chart_data["labels"] %}
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
 <script>
-    const ctx = document.getElementById('analyticsChart').getContext('2d');
-    new Chart(ctx, {
-        type: 'bar',
-        data: {
-            labels: {{ chart_data["labels"] | tojson }},
-            datasets: [{
-                label: 'Views',
-                data: {{ chart_data["values"] | tojson }},
-                borderColor: 'rgba(54, 162, 235, 1)',
-                backgroundColor: 'rgba(54, 162, 235, 0.4)',
-                borderWidth: 1
-            }]
-        },
-        options: {
-            responsive: true,
-            plugins: {
-                legend: { display: true },
-                title: { display: true, text: 'Recent Uploads View Count' }
-            }
+document.addEventListener("DOMContentLoaded", function () {
+  const labels = {{ chart_data["labels"] | tojson }};
+  const values = {{ chart_data["values"] | tojson }};
+  const canvas = document.getElementById("analyticsChart");
+  const toggleBtn = document.getElementById("toggle-analytics-table");
+  const chartWrap = document.getElementById("analytics-chart-wrap");
+  const tableWrap = document.getElementById("analytics-table-wrap");
+  let chart = null;
+
+  function render() {
+    if (!canvas || typeof Chart === "undefined") return;
+    const isDark = document.documentElement.getAttribute("data-theme") !== "light";
+    const textColor = isDark ? "#D1D5DB" : "#334155";
+    const gridColor = isDark ? "rgba(255,255,255,0.08)" : "rgba(15,23,42,0.08)";
+    if (chart) chart.destroy();
+    chart = new Chart(canvas.getContext("2d"), {
+      type: "bar",
+      data: {
+        labels: labels,
+        datasets: [{
+          label: "Views",
+          data: values,
+          backgroundColor: "#3E63DD",
+          borderRadius: 6
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { labels: { color: textColor } } },
+        scales: {
+          x: { ticks: { color: textColor }, grid: { display: false } },
+          y: { ticks: { color: textColor }, grid: { color: gridColor } }
         }
+      }
     });
+  }
+
+  if (toggleBtn) {
+    toggleBtn.addEventListener("click", function () {
+      const showTable = tableWrap.classList.contains("d-none");
+      tableWrap.classList.toggle("d-none", !showTable);
+      chartWrap.classList.toggle("d-none", showTable);
+      toggleBtn.textContent = showTable ? "Chart" : "Table";
+    });
+  }
+
+  window.addEventListener("creovue:theme-change", render);
+  render();
+});
 </script>
 {% endif %}
 {% endblock %}
