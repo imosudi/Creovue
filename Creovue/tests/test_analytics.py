@@ -65,7 +65,7 @@ def test_authenticated_dashboard_saves_channel_and_renders_real_stats(client):
 
 
 def test_fetch_youtube_analytics_uses_real_data_without_simulated_series(monkeypatch):
-    monkeypatch.setattr(yt_api, "creo_api_key", "fake-key")
+    monkeypatch.setattr(yt_api, "get_youtube_api_key", lambda: "fake-key")
     monkeypatch.setattr(yt_api, "creo_base_url", "https://www.googleapis.com/youtube/v3")
 
     channel_resp = MagicMock(status_code=200)
@@ -101,7 +101,7 @@ def test_fetch_youtube_analytics_uses_real_data_without_simulated_series(monkeyp
 
 def test_trends_error_returns_honest_empty_state_no_sample_data(client, monkeypatch):
     trends_model.clear_trend_cache()
-    monkeypatch.setattr("Creovue.routes.creo_api_key", None)
+    monkeypatch.setattr("Creovue.routes.get_youtube_api_key", lambda: "")
     resp = client.get("/api/trend_data?region=US")
     assert resp.status_code == 503
     payload = resp.get_json()
@@ -133,7 +133,9 @@ def test_age_visual_page_has_no_simulated_chart(client):
     assert b"YouTube Analytics OAuth" in resp.data
 
 
-def test_admin_access_control(client):
+def test_admin_access_control(client, monkeypatch):
+    monkeypatch.delenv("CREO_API_KEY", raising=False)
+    monkeypatch.setattr("Creovue.utils.runtime_config.creo_api_key", None)
     # Unauthenticated redirects to login
     anon = client.get("/admin", follow_redirects=False)
     assert anon.status_code == 302
@@ -158,3 +160,13 @@ def test_admin_access_control(client):
     clear_admin = client.post("/admin/clear-cache")
     assert clear_admin.status_code == 200
     assert b"Trend cache cleared." in clear_admin.data
+
+    # Admin can save runtime configuration without echoing the secret key
+    save_resp = client.post(
+        "/admin/config",
+        data={"creo_api_key": "AIzaSyTestSecretKey9876", "creo_channel_id": "UC_DEFAULT_1"},
+    )
+    assert save_resp.status_code == 200
+    assert b"Configuration saved" in save_resp.data
+    assert b"AIzaSyTestSecretKey9876" not in save_resp.data
+    assert b"9876" in save_resp.data

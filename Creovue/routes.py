@@ -7,8 +7,6 @@ from flask import jsonify, redirect, render_template, request, session, url_for
 
 from Creovue import app
 from Creovue.app_secrets import (
-    creo_api_key,
-    creo_channel_id,
     firebase_auth_domain,
     firebase_project_id,
     firebase_web_api_key,
@@ -40,6 +38,12 @@ from Creovue.utils.auth import (
     remove_user_channel,
     save_user_profile,
     verify_firebase_token,
+)
+from Creovue.utils.runtime_config import (
+    get_default_channel_id,
+    get_runtime_config,
+    get_youtube_api_key,
+    save_runtime_config,
 )
 from Creovue.utils.yt_api import validate_api_key
 
@@ -115,9 +119,9 @@ def logout():
 
 
 def _resolve_active_channel(user):
-    """Get the user's saved active channel ID, or fallback to env if configured."""
+    """Get the user's saved active channel ID, or fallback to configured default."""
     profile = get_user_profile(user["uid"])
-    channel_id = profile.get("active_channel_id") or creo_channel_id
+    channel_id = profile.get("active_channel_id") or get_default_channel_id()
     return profile, channel_id
 
 
@@ -256,12 +260,13 @@ def trends():
     top_channels = []
     updated_at = None
 
-    if not creo_api_key:
+    api_key = get_youtube_api_key()
+    if not api_key:
         logger.error("Trends requested but CREO_API_KEY is not configured.")
         error = "Live trend data is temporarily unavailable. Please try again later."
     else:
         try:
-            categories = get_available_categories(creo_api_key, default_region)
+            categories = get_available_categories(api_key, default_region)
             trending_keywords = fetch_trending_keywords(region=default_region)
             category_distribution = get_category_distribution(default_region)
             top_channels, updated_at = get_top_channels(default_region)
@@ -290,7 +295,7 @@ def trend_data():
     region = request.args.get("region") or get_default_region(req=request)
     category = request.args.get("category") or None
 
-    if not creo_api_key:
+    if not get_youtube_api_key():
         logger.error("/api/trend_data requested but CREO_API_KEY is not configured.")
         return (
             jsonify(
@@ -329,8 +334,13 @@ def category_age_visual():
 
 
 def _render_admin_page(message=None, error=None):
+    runtime_cfg = get_runtime_config()
     health = {
-        "youtube_key_set": bool(creo_api_key),
+        "youtube_key_set": bool(runtime_cfg["creo_api_key"]),
+        "key_source": runtime_cfg["key_source"],
+        "masked_key": runtime_cfg["masked_key"],
+        "key_from_env": runtime_cfg["key_from_env"],
+        "default_channel_id": runtime_cfg["creo_channel_id"],
         "firestore_connected": get_firestore_client() is not None,
         "firebase_web_configured": bool(firebase_web_api_key and firebase_project_id),
     }
@@ -351,6 +361,25 @@ def admin_dashboard():
     return _render_admin_page()
 
 
+@app.route("/admin/config", methods=["POST"])
+@admin_required
+def admin_save_config():
+    user = get_current_user() or {}
+    api_key = request.form.get("creo_api_key", "")
+    default_channel = request.form.get("creo_channel_id", "")
+
+    if not api_key.strip() and not default_channel.strip() and not get_youtube_api_key():
+        return _render_admin_page(error="Please enter a YouTube Data API v3 key.")
+
+    backend = save_runtime_config(
+        api_key=api_key if api_key.strip() else None,
+        default_channel_id=default_channel,
+        updated_by=user.get("email", ""),
+    )
+    clear_trend_cache()
+    return _render_admin_page(message=f"Configuration saved ({backend}).")
+
+
 @app.route("/admin/clear-cache", methods=["POST"])
 @admin_required
 def admin_clear_cache():
@@ -361,8 +390,8 @@ def admin_clear_cache():
 @app.route("/admin/test-youtube-api", methods=["POST"])
 @admin_required
 def admin_test_youtube_api():
-    if not creo_api_key:
-        return _render_admin_page(error="YouTube API key is not configured in environment.")
+    if not get_youtube_api_key():
+        return _render_admin_page(error="YouTube API key is not configured.")
     try:
         if validate_api_key():
             return _render_admin_page(message="YouTube Data API v3 key is valid.")

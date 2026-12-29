@@ -1,7 +1,8 @@
 """Module: yt_api.py."""
 import logging
 import requests
-from Creovue.app_secrets import creo_api_key, creo_base_url
+from Creovue.app_secrets import creo_base_url
+from Creovue.utils.runtime_config import get_youtube_api_key
 
 logger = logging.getLogger(__name__)
 
@@ -11,7 +12,8 @@ def fetch_youtube_analytics(channel_id, max_videos=10):
     Fetch real public channel statistics and recent video performance
     from the YouTube Data API v3.
     """
-    if not creo_api_key:
+    api_key = get_youtube_api_key()
+    if not api_key:
         raise ValueError("CREO_API_KEY is not configured.")
     if not channel_id:
         raise ValueError("No YouTube channel ID provided.")
@@ -21,7 +23,7 @@ def fetch_youtube_analytics(channel_id, max_videos=10):
     params = {
         "part": "snippet,statistics,contentDetails",
         "id": channel_id,
-        "key": creo_api_key,
+        "key": api_key,
     }
 
     response = requests.get(url, params=params, timeout=15)
@@ -57,7 +59,7 @@ def fetch_youtube_analytics(channel_id, max_videos=10):
                     "part": "contentDetails",
                     "playlistId": uploads_playlist,
                     "maxResults": max_videos,
-                    "key": creo_api_key,
+                    "key": api_key,
                 },
                 timeout=15,
             )
@@ -73,7 +75,7 @@ def fetch_youtube_analytics(channel_id, max_videos=10):
                         params={
                             "part": "snippet,statistics",
                             "id": ",".join(video_ids),
-                            "key": creo_api_key,
+                            "key": api_key,
                         },
                         timeout=15,
                     )
@@ -120,7 +122,8 @@ def fetch_youtube_analytics(channel_id, max_videos=10):
 
 def validate_api_key():
     """Validate whether the configured YouTube Data API key is accepted."""
-    if not creo_api_key:
+    api_key = get_youtube_api_key()
+    if not api_key:
         return False
     base_url = creo_base_url or "https://www.googleapis.com/youtube/v3"
     test_url = f"{base_url}/videos"
@@ -128,7 +131,7 @@ def validate_api_key():
         "part": "snippet",
         "chart": "mostPopular",
         "maxResults": 1,
-        "key": creo_api_key,
+        "key": api_key,
     }
     response = requests.get(test_url, params=params, timeout=10)
     return response.status_code == 200

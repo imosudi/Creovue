@@ -12,6 +12,11 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Server-only runtime configuration (never readable or writable by clients).
+    match /admin_config/{docId} {
+      allow read, write: if false;
+    }
+
     // Deny all other access by default.
     match /{document=**} {
       allow read, write: if false;

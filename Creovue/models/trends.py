@@ -10,7 +10,8 @@ from time import time
 import pycountry
 import requests
 
-from Creovue.app_secrets import creo_api_key, creo_base_url
+from Creovue.app_secrets import creo_base_url
+from Creovue.utils.runtime_config import get_youtube_api_key
 from Creovue.utils.youtube_client import get_youtube_client
 
 logger = logging.getLogger("trends")
@@ -183,7 +184,7 @@ def get_default_region(req=None, user_region=None):
 @handle_api_error
 def get_available_categories(api_key=None, region_code="US"):
     """Retrieve assignable YouTube video categories from YouTube Data API v3."""
-    key = api_key or creo_api_key
+    key = api_key or get_youtube_api_key()
     if not key:
         return []
     base_url = creo_base_url or "https://www.googleapis.com/youtube/v3"
