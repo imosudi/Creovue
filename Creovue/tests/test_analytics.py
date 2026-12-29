@@ -126,6 +126,11 @@ def test_get_default_region_uses_request_not_server_ip():
 
         assert trends_model.get_default_region(req=req) == "CA"
 
+    with app.test_request_context("/trends", headers={"X-Appengine-Country": "NG", "Accept-Language": "en-US"}):
+        from flask import request as req
+
+        assert trends_model.get_default_region(req=req) == "NG"
+
 
 def test_age_visual_page_has_no_simulated_chart(client):
     resp = client.get("/category/age-visual")

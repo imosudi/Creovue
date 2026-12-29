@@ -158,16 +158,22 @@ def get_trending_regions():
 
 def get_default_region(req=None, user_region=None):
     """
-    Derive default region from user preference, query param, or Accept-Language
-    header instead of server IP geolocation. Falls back to 'US'.
+    Derive default region from query param, user preference, proxy geo headers,
+    or Accept-Language header instead of server IP geolocation. Falls back to 'US'.
     """
-    if user_region and len(user_region) == 2 and user_region.isalpha():
-        return user_region.upper()
-
     if req is not None:
         param_region = req.args.get("region")
         if param_region and len(param_region) == 2 and param_region.isalpha():
             return param_region.upper()
+
+    if user_region and len(user_region) == 2 and user_region.isalpha():
+        return user_region.upper()
+
+    if req is not None:
+        for hdr in ("X-Appengine-Country", "CF-IPCountry", "X-Country-Code"):
+            val = (req.headers.get(hdr) or "").strip().upper()
+            if len(val) == 2 and val.isalpha() and val not in ("XX", "T1"):
+                return val
 
         accept_lang = req.headers.get("Accept-Language", "")
         for part in accept_lang.split(","):

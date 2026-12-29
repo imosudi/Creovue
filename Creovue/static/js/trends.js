@@ -194,4 +194,45 @@ document.addEventListener("DOMContentLoaded", function () {
 
   window.addEventListener("creovue:theme-change", () => renderCategoryChart(latestCategories));
   renderCategoryChart(latestCategories);
+
+  // Detect visitor's current home country from browser timezone/locale when no ?region= is set
+  function detectBrowserCountry() {
+    const tzMap = {
+      "Africa/Lagos": "NG", "Africa/Johannesburg": "ZA", "Africa/Nairobi": "KE",
+      "Africa/Accra": "GH", "Africa/Cairo": "EG", "Africa/Addis_Ababa": "ET",
+      "Africa/Dar_es_Salaam": "TZ", "Europe/London": "GB", "Europe/Berlin": "DE",
+      "Europe/Paris": "FR", "Europe/Madrid": "ES", "Europe/Rome": "IT",
+      "America/Toronto": "CA", "America/Vancouver": "CA", "America/Mexico_City": "MX",
+      "America/Sao_Paulo": "BR", "America/Argentina/Buenos_Aires": "AR",
+      "America/Bogota": "CO", "America/Santiago": "CL", "Asia/Kolkata": "IN",
+      "Asia/Calcutta": "IN", "Asia/Tokyo": "JP", "Asia/Seoul": "KR",
+      "Asia/Singapore": "SG", "Asia/Dubai": "AE", "Asia/Riyadh": "SA",
+      "Asia/Jerusalem": "IL", "Europe/Istanbul": "TR", "Australia/Sydney": "AU",
+      "Australia/Melbourne": "AU", "Pacific/Auckland": "NZ"
+    };
+    try {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (tz && tzMap[tz]) return tzMap[tz];
+    } catch (e) {}
+    const langs = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ""];
+    for (const lang of langs) {
+      const parts = String(lang).split("-");
+      if (parts.length >= 2 && parts[1].length === 2) {
+        return parts[1].toUpperCase();
+      }
+    }
+    return null;
+  }
+
+  const urlParams = new URLSearchParams(window.location.search);
+  if (!urlParams.has("region")) {
+    const browserCountry = detectBrowserCountry();
+    if (browserCountry && browserCountry !== regionSelect.value) {
+      const hasOption = Array.from(regionSelect.options).some((opt) => opt.value === browserCountry);
+      if (hasOption) {
+        regionSelect.value = browserCountry;
+        fetchAndUpdateData();
+      }
+    }
+  }
 });
