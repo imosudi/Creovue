@@ -1,1 +1,128 @@
-"""Module: test_analytics.py."""
+"""Tests for Creovue analytics, trends, auth gating, and routes."""
+
+from unittest.mock import MagicMock, patch
+
+import pytest
+
+from Creovue import app
+from Creovue.models import analytics as analytics_model
+from Creovue.models import trends as trends_model
+from Creovue.utils import yt_api
+
+
+@pytest.fixture
+def client():
+    app.config["TESTING"] = True
+    with app.test_client() as test_client:
+        yield test_client
+
+
+def test_healthz_and_home(client):
+    resp = client.get("/healthz")
+    assert resp.status_code == 200
+    assert resp.get_json() == {"status": "ok"}
+
+    home_resp = client.get("/")
+    assert home_resp.status_code == 200
+    assert b"Creovue" in home_resp.data
+
+
+def test_protected_routes_require_auth(client):
+    for path in ["/dashboard", "/analytics", "/seo"]:
+        resp = client.get(path, follow_redirects=False)
+        assert resp.status_code == 302
+        assert "/login" in resp.headers["Location"]
+
+    api_resp = client.post("/seo/keywords", json={"text": "python tutorial"})
+    assert api_resp.status_code == 401
+
+
+def test_authenticated_dashboard_saves_channel_and_renders_real_stats(client):
+    with client.session_transaction() as sess:
+        sess["user"] = {"uid": "user-123", "email": "creator@example.com", "name": "Creator"}
+
+    mock_stats = {
+        "channel_id": "UC_TEST_123",
+        "channel_title": "Test Creator",
+        "thumbnail": "",
+        "subscribers": 1200,
+        "views": 45000,
+        "videos": 12,
+        "engagement_rate": 4.5,
+        "recent_videos": [{"id": "v1", "title": "First Video", "views": 500, "likes": 20, "comments": 5}],
+        "spike_detected": False,
+        "plot_url": None,
+    }
+    with patch("Creovue.routes.process_channel_analytics", return_value=mock_stats):
+        resp = client.post(
+            "/dashboard",
+            data={"action": "save", "channel_id": "UC_TEST_123"},
+            follow_redirects=True,
+        )
+        assert resp.status_code == 200
+        assert b"UC_TEST_123" in resp.data
+        assert b"1,200" in resp.data
+
+
+def test_fetch_youtube_analytics_uses_real_data_without_simulated_series(monkeypatch):
+    monkeypatch.setattr(yt_api, "creo_api_key", "fake-key")
+    monkeypatch.setattr(yt_api, "creo_base_url", "https://www.googleapis.com/youtube/v3")
+
+    channel_resp = MagicMock(status_code=200)
+    channel_resp.json.return_value = {
+        "items": [
+            {
+                "snippet": {"title": "Real Channel", "thumbnails": {}},
+                "statistics": {"viewCount": "10000", "subscriberCount": "500", "videoCount": "10"},
+                "contentDetails": {"relatedPlaylists": {"uploads": "UU123"}},
+            }
+        ]
+    }
+    playlist_resp = MagicMock(status_code=200)
+    playlist_resp.json.return_value = {"items": [{"contentDetails": {"videoId": "vid1"}}]}
+    videos_resp = MagicMock(status_code=200)
+    videos_resp.json.return_value = {
+        "items": [
+            {
+                "id": "vid1",
+                "snippet": {"title": "Real Video", "publishedAt": "2026-01-01T00:00:00Z"},
+                "statistics": {"viewCount": "1000", "likeCount": "50", "commentCount": "10"},
+            }
+        ]
+    }
+
+    with patch("Creovue.utils.yt_api.requests.get", side_effect=[channel_resp, playlist_resp, videos_resp]):
+        data = yt_api.fetch_youtube_analytics("UC123")
+        assert data["total_views"] == 10000
+        assert data["subscriber_count"] == 500
+        assert data["recent_views"] == [1000]
+        assert data["engagement_rate"] == 6.0
+
+
+def test_trends_error_returns_honest_empty_state_no_sample_data(client, monkeypatch):
+    trends_model.clear_trend_cache()
+    monkeypatch.setattr("Creovue.routes.creo_api_key", None)
+    resp = client.get("/api/trend_data?region=US")
+    assert resp.status_code == 503
+    payload = resp.get_json()
+    assert payload["trending_keywords"] == []
+    assert payload["top_channels"] == []
+    assert "error" in payload
+
+
+def test_get_default_region_uses_request_not_server_ip():
+    with app.test_request_context("/trends?region=gb"):
+        from flask import request as req
+
+        assert trends_model.get_default_region(req=req) == "GB"
+
+    with app.test_request_context("/trends", headers={"Accept-Language": "fr-CA,fr;q=0.9"}):
+        from flask import request as req
+
+        assert trends_model.get_default_region(req=req) == "CA"
+
+
+def test_age_visual_page_has_no_simulated_chart(client):
+    resp = client.get("/category/age-visual")
+    assert resp.status_code == 200
+    assert b"YouTube Analytics OAuth" in resp.data

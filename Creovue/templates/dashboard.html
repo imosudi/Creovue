@@ -1,19 +1,104 @@
-<!-- templates/dashboard.html -->
 {% extends "base.html" %}
 
 {% block title %}Dashboard | Creovue{% endblock %}
 
 {% block content %}
-<h2>📊 Channel Overview</h2>
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="mb-1">Channel Dashboard</h2>
+        <p class="text-muted mb-0">Live YouTube Data API v3 channel metrics and recent video performance.</p>
+    </div>
+</div>
 
-<ul>
-  <li><strong>Subscribers:</strong> {{ stats.subscribers }}</li>
-  <li><strong>Views:</strong> {{ stats.views }}</li>
-  <li><strong>Videos:</strong> {{ stats.videos }}</li>
-  <li><strong>Sudden Spike Detected?</strong> {{ "Yes 🚀" if stats.spike_detected else "No" }}</li>
-</ul>
+{% if message %}
+<div class="alert alert-success" role="alert">{{ message }}</div>
+{% endif %}
+{% if error %}
+<div class="alert alert-danger" role="alert">{{ error }}</div>
+{% endif %}
 
-<h3>📈 Recent Views Plot</h3>
-<img src="{{ stats.plot_url }}" alt="Views Graph" style="max-width: 100%; border: 1px solid #ccc;">
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <form method="POST" action="{{ url_for('dashboard') }}" class="row g-2 align-items-end">
+            <div class="col-md-8">
+                <label for="channel-id-input" class="form-label">YouTube Channel ID</label>
+                <input type="text" id="channel-id-input" name="channel_id" class="form-control"
+                       placeholder="UCxxxxxxxxxxxxxxxxxxxxxx" value="{{ active_channel or '' }}" required>
+            </div>
+            <div class="col-md-4">
+                <button type="submit" name="action" value="save" class="btn btn-primary w-100">Save &amp; Load Channel</button>
+            </div>
+        </form>
 
+        {% if profile and profile.channel_ids %}
+        <div class="mt-3">
+            <span class="text-muted small me-2">Saved channels:</span>
+            {% for cid in profile.channel_ids %}
+            <form method="POST" action="{{ url_for('dashboard') }}" class="d-inline">
+                <input type="hidden" name="channel_id" value="{{ cid }}">
+                <button type="submit" name="action" value="save"
+                        class="btn btn-sm {% if cid == active_channel %}btn-secondary{% else %}btn-outline-secondary{% endif %} me-1">
+                    {{ cid }}
+                </button>
+            </form>
+            <form method="POST" action="{{ url_for('dashboard') }}" class="d-inline me-2">
+                <input type="hidden" name="channel_id" value="{{ cid }}">
+                <button type="submit" name="action" value="remove" class="btn btn-sm btn-outline-danger" title="Remove channel">&times;</button>
+            </form>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+{% if stats %}
+<div class="row text-center mb-4">
+    <div class="col-md-3 mb-3">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <h6 class="text-muted">Subscribers</h6>
+                <p class="h3 fw-bold mb-0">{{ "{:,}".format(stats.subscribers) }}</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <h6 class="text-muted">Total Views</h6>
+                <p class="h3 fw-bold mb-0">{{ "{:,}".format(stats.views) }}</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <h6 class="text-muted">Videos</h6>
+                <p class="h3 fw-bold mb-0">{{ "{:,}".format(stats.videos) }}</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <h6 class="text-muted">Recent Engagement</h6>
+                <p class="h3 fw-bold mb-0">{{ stats.engagement_rate }}%</p>
+                <small class="text-muted">Spike: {{ "Yes" if stats.spike_detected else "No" }}</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if stats.plot_url %}
+<div class="card shadow-sm mb-4">
+    <div class="card-header">Recent Video Views</div>
+    <div class="card-body text-center">
+        <img src="{{ stats.plot_url }}" alt="Recent Video Views Chart" class="img-fluid">
+    </div>
+</div>
+{% endif %}
+{% elif not error %}
+<div class="alert alert-info" role="alert">
+    Enter a YouTube Channel ID above to view your live channel metrics.
+</div>
+{% endif %}
 {% endblock %}

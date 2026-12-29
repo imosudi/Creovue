@@ -1,9 +1,12 @@
 {% extends "base.html" %}
-{% block title %}Age Visual | Creovue{% endblock %}
+{% block title %}Category Demographics | Creovue{% endblock %}
 
 {% block content %}
 <div class="container my-5">
-    <h2>Viewer Age Distribution by Category ({{ region }})</h2>
-    <img src="{{ plot_img }}" alt="Age Distribution Chart" class="img-fluid shadow rounded">
+    <h2 class="mb-3">Category Viewer Age Distribution ({{ region }})</h2>
+    <div class="alert alert-info" role="alert">
+        Viewer demographic age-group breakdowns are not provided by the public YouTube Data API v3 and require channel-owner YouTube Analytics OAuth access. Simulated age estimates have been removed so only verified metrics are displayed.
+    </div>
+    <a href="{{ url_for('trends') }}" class="btn btn-primary">Back to Live Trends</a>
 </div>
 {% endblock %}

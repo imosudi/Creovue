@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+
+{% block title %}Sign In | Creovue{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center py-5">
+    <div class="col-md-6 col-lg-5">
+        <div class="card shadow-sm">
+            <div class="card-body p-4 text-center">
+                <h2 class="h4 mb-3">Sign in to Creovue</h2>
+                <p class="text-muted mb-4">
+                    Sign in with your Google account to save your YouTube channel IDs and access Dashboard, Analytics, and SEO tools.
+                </p>
+
+                <div id="auth-error" class="alert alert-danger d-none" role="alert"></div>
+
+                {% if firebase_config.apiKey and firebase_config.projectId %}
+                <button id="google-signin-btn" type="button" class="btn btn-primary w-100 py-2">
+                    Sign in with Google
+                </button>
+                {% else %}
+                <div class="alert alert-warning mb-0" role="alert">
+                    Firebase Authentication is not configured yet for this environment. Public trend insights remain available on the <a href="{{ url_for('trends') }}">Trends</a> page.
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if firebase_config.apiKey and firebase_config.projectId %}
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+
+    const firebaseConfig = {{ firebase_config | tojson }};
+    const nextUrl = {{ next_url | tojson }};
+    const errorBox = document.getElementById("auth-error");
+    const btn = document.getElementById("google-signin-btn");
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const provider = new GoogleAuthProvider();
+
+    btn.addEventListener("click", async () => {
+        errorBox.classList.add("d-none");
+        btn.disabled = true;
+        try {
+            const result = await signInWithPopup(auth, provider);
+            const idToken = await result.user.getIdToken();
+            const resp = await fetch("/auth/session", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ idToken })
+            });
+            const data = await resp.json();
+            if (!resp.ok) {
+                throw new Error(data.error || "Sign-in failed");
+            }
+            window.location.href = nextUrl || "/dashboard";
+        } catch (err) {
+            errorBox.textContent = err.message || "Unable to complete Google Sign-In.";
+            errorBox.classList.remove("d-none");
+            btn.disabled = false;
+        }
+    });
+</script>
+{% endif %}
+{% endblock %}

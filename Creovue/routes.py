@@ -1,88 +1,248 @@
+"""Main Flask routes for Creovue."""
 
-import datetime
-import time
-from .logic import extract_keywords
+from datetime import datetime, timezone
+import logging
 
-from flask import Flask, render_template, request, jsonify
-from .models.analytics import get_channel_stats, process_channel_analytics, fetch_youtube_analytics, generate_plot
+from flask import jsonify, redirect, render_template, request, session, url_for
 
-from Creovue.models.trends import fetch_trending_keywords, fetch_top_channels, get_all_regions, get_available_categories, get_category_age_distribution, get_default_region, get_top_channels, get_trend_chart_data, get_trending_keywords, visualise_category_age_distribution_base64
-from .models.seo import get_seo_recommendations
-
-from .app_secets import creo_channel_id, creo_api_key, creo_mock_view_history
-
-from . import app
-from Creovue.models.trends  import (
-    fetch_trending_keywords, 
+from Creovue import app
+from Creovue.app_secrets import (
+    creo_api_key,
+    creo_channel_id,
+    firebase_auth_domain,
+    firebase_project_id,
+    firebase_web_api_key,
+)
+from Creovue.logic import extract_keywords
+from Creovue.models.analytics import process_channel_analytics
+from Creovue.models.seo import get_seo_recommendations
+from Creovue.models.trends import (
     fetch_top_channels,
-    get_trend_chart_data,
+    fetch_trending_keywords,
+    get_all_regions,
+    get_available_categories,
     get_category_distribution,
-    get_related_keywords,
-    get_trending_regions,
-    clear_trend_cache,
-    get_trending_keywords,
-    get_category_distribution,
+    get_default_region,
     get_top_channels,
-    get_default_region
+)
+from Creovue.utils.auth import (
+    get_current_user,
+    get_user_profile,
+    login_required,
+    remove_user_channel,
+    save_user_profile,
+    verify_firebase_token,
 )
 
+logger = logging.getLogger(__name__)
 
 
-# Register the blueprint in main route
-#from .route_trends import trends_bp
-#app.register_blueprint(trends_bp)
+@app.context_processor
+def inject_global_context():
+    """Expose current_user and public Firebase web config to all templates."""
+    return {
+        "current_user": get_current_user(),
+        "firebase_config": {
+            "apiKey": firebase_web_api_key or "",
+            "authDomain": firebase_auth_domain
+            or (f"{firebase_project_id}.firebaseapp.com" if firebase_project_id else ""),
+            "projectId": firebase_project_id or "",
+        },
+    }
+
+
+@app.route("/healthz")
+def healthz():
+    """Health check endpoint for Cloud Run."""
+    return jsonify({"status": "ok"}), 200
+
 
 @app.route("/")
 def home():
     return render_template("index.html")
 
-@app.route("/dashboard")
+
+@app.route("/login")
+def login():
+    if get_current_user() is not None:
+        return redirect(url_for("dashboard"))
+    next_url = request.args.get("next", url_for("dashboard"))
+    return render_template("login.html", next_url=next_url)
+
+
+@app.route("/auth/session", methods=["POST"])
+def auth_session():
+    """Verify Firebase ID token and establish a server-side session."""
+    payload = request.get_json(silent=True) or {}
+    id_token = payload.get("idToken", "").strip()
+    if not id_token:
+        return jsonify({"error": "Missing idToken"}), 400
+
+    try:
+        decoded = verify_firebase_token(id_token)
+    except Exception as exc:
+        logger.warning("Firebase token verification failed: %s", exc)
+        return jsonify({"error": "Invalid or expired authentication token"}), 401
+
+    user = {
+        "uid": decoded["uid"],
+        "email": decoded.get("email", ""),
+        "name": decoded.get("name", "") or decoded.get("email", "Creator"),
+        "picture": decoded.get("picture", ""),
+    }
+    session["user"] = user
+    save_user_profile(uid=user["uid"], email=user["email"], name=user["name"])
+    return jsonify({"status": "ok", "user": user}), 200
+
+
+@app.route("/auth/logout", methods=["POST", "GET"])
+def logout():
+    session.clear()
+    if request.method == "POST":
+        return jsonify({"status": "ok"}), 200
+    return redirect(url_for("home"))
+
+
+def _resolve_active_channel(user):
+    """Get the user's saved active channel ID, or fallback to env if configured."""
+    profile = get_user_profile(user["uid"])
+    channel_id = profile.get("active_channel_id") or creo_channel_id
+    return profile, channel_id
+
+
+@app.route("/dashboard", methods=["GET", "POST"])
+@login_required
 def dashboard():
-    # Use fetch_youtube_analytics to get real stats with simulated daily views
-    analytics = process_channel_analytics(creo_channel_id)
-    return render_template("dashboard.html", stats=analytics)
+    user = get_current_user()
+    error = None
+    message = None
+
+    if request.method == "POST":
+        action = request.form.get("action", "save")
+        channel_input = request.form.get("channel_id", "").strip()
+        if action == "remove" and channel_input:
+            remove_user_channel(user["uid"], channel_input)
+            message = f"Removed channel {channel_input}."
+        elif channel_input:
+            save_user_profile(
+                uid=user["uid"],
+                email=user.get("email", ""),
+                name=user.get("name", ""),
+                channel_id=channel_input,
+            )
+            message = f"Saved channel {channel_input}."
+        else:
+            error = "Please enter a valid YouTube Channel ID (e.g. UC...)."
+
+    profile, active_channel = _resolve_active_channel(user)
+    analytics = None
+    if active_channel:
+        try:
+            analytics = process_channel_analytics(active_channel)
+        except Exception as exc:
+            logger.error("Dashboard analytics error for %s: %s", active_channel, exc)
+            error = f"Unable to load YouTube channel data: {exc}"
+
+    return render_template(
+        "dashboard.html",
+        stats=analytics,
+        profile=profile,
+        active_channel=active_channel,
+        error=error,
+        message=message,
+    )
 
 
+@app.route("/analytics")
+@login_required
+def analytics():
+    user = get_current_user()
+    profile, active_channel = _resolve_active_channel(user)
+    analytics_data = None
+    chart_data = {"labels": [], "values": []}
+    error = None
 
-@app.route('/seo', methods=['GET', 'POST'])
+    if not active_channel:
+        error = "No YouTube channel ID saved yet. Add your channel ID on the Dashboard."
+    else:
+        try:
+            analytics_data = process_channel_analytics(active_channel)
+            recent = analytics_data.get("recent_videos", [])
+            chart_data = {
+                "labels": [v["title"][:24] + ("..." if len(v["title"]) > 24 else "") for v in reversed(recent)],
+                "values": [v["views"] for v in reversed(recent)],
+            }
+        except Exception as exc:
+            logger.error("Analytics error for %s: %s", active_channel, exc)
+            error = f"Unable to load channel analytics: {exc}"
+
+    return render_template(
+        "analytics.html",
+        analytics=analytics_data,
+        chart_data=chart_data,
+        active_channel=active_channel,
+        profile=profile,
+        error=error,
+    )
+
+
+@app.route("/seo", methods=["GET", "POST"])
+@login_required
 def seo():
     recommendations = None
     error = None
-    if request.method == 'POST':
-        keyword = request.form.get('keyword', '').strip()
+    if request.method == "POST":
+        keyword = request.form.get("keyword", "").strip()
         if keyword:
             try:
                 recommendations = get_seo_recommendations(keyword)
-            except Exception as e:
-                error = f"Error fetching SEO data: {str(e)}"
+                if recommendations and recommendations.get("error"):
+                    error = recommendations["error"]
+            except Exception as exc:
+                error = f"Error fetching SEO data: {exc}"
         else:
             error = "Please enter a valid keyword."
-    return render_template('seo.html', recommendations=recommendations, error=error)
+    return render_template("seo.html", recommendations=recommendations, error=error)
 
 
-"""@app.route('/trends')
-def trends():
-    trending_keywords = fetch_trending_keywords()
-    top_channels = fetch_top_channels()
-    trend_data = get_trend_chart_data()
-    return render_template('trends.html', trending_keywords=trending_keywords, top_channels=top_channels, trend_data=trend_data)"""
+@app.route("/seo/keywords", methods=["POST"])
+@login_required
+def keyword_research():
+    payload = request.get_json(silent=True) or {}
+    content = (payload.get("text") or "").strip()
+    if not content:
+        return jsonify({"error": "Text is required"}), 400
+    keywords = extract_keywords([content])
+    return jsonify({"keywords": list(keywords)})
+
 
 @app.route("/trends")
 def trends():
     regions = get_all_regions()
-    default_region = get_default_region()
-    #print("default_region: ", default_region); #time.sleep(300)
-    categories = get_available_categories(creo_api_key, default_region)
+    user = get_current_user()
+    user_region = get_user_profile(user["uid"]).get("default_region") if user else None
+    default_region = get_default_region(req=request, user_region=user_region)
 
-    # Initial display uses default_region
-    trending_keywords, keyword_age = get_trending_keywords(default_region, categories); 
-    trending_keywords = fetch_trending_keywords(default_region)
-    #print("trending_keywords: ", trending_keywords, "keyword_age: ",  keyword_age); time.sleep(300)
-    category_distribution = get_category_distribution(default_region)
-    category_age_distribution = get_category_age_distribution(default_region)
-    #print("category_distribution: ", category_distribution, "category_age_distribution: ", category_age_distribution); time.sleep(300)
-    top_channels, channel_data_age = get_top_channels(default_region)
-    #print("top_channels", top_channels, "channel_age: ", channel_data_age); time.sleep(300)
+    error = None
+    categories = []
+    trending_keywords = []
+    category_distribution = []
+    top_channels = []
+    updated_at = None
+
+    if not creo_api_key:
+        error = "YouTube Data API key is not configured. Live trend data is unavailable."
+    else:
+        try:
+            categories = get_available_categories(creo_api_key, default_region)
+            trending_keywords = fetch_trending_keywords(region=default_region)
+            category_distribution = get_category_distribution(default_region)
+            top_channels, updated_at = get_top_channels(default_region)
+            if not trending_keywords and not category_distribution and not top_channels:
+                error = "No live trend data returned from YouTube Data API v3 for this region."
+        except Exception as exc:
+            logger.error("Trends error: %s", exc)
+            error = f"Unable to fetch live trend data: {exc}"
 
     return render_template(
         "trends.html",
@@ -91,81 +251,50 @@ def trends():
         categories=categories,
         default_region=default_region,
         trending_keywords=trending_keywords,
-        keyword_age=keyword_age,
         category_distribution=category_distribution,
-        category_age=category_age_distribution,
         top_channels=top_channels,
-        #channel_age=channel_age
+        updated_at=updated_at,
+        error=error,
     )
 
-@app.route('/api/trend_data')
+
+@app.route("/api/trend_data")
 def trend_data():
-    region = request.args.get("region", get_default_region())
-    category = request.args.get("category", None)
+    region = request.args.get("region") or get_default_region(req=request)
+    category = request.args.get("category") or None
 
-    default_region = get_default_region()
-    categories = get_available_categories(creo_api_key, default_region)
+    if not creo_api_key:
+        return (
+            jsonify(
+                {
+                    "error": "YouTube Data API key is not configured.",
+                    "trending_keywords": [],
+                    "category_distribution": [],
+                    "top_channels": [],
+                    "region": region,
+                }
+            ),
+            503,
+        )
 
-    #trending_keywords, keyword_age = get_trending_keywords(region, category)
-    #category_distribution, category_age = get_category_distribution(region)
-    #top_channels, channel_age = get_top_channels(region)
-
-    trending_keywords, keyword_age = get_trending_keywords(region, categories); 
-    trending_keywords = fetch_trending_keywords(region)
+    trending_keywords = fetch_trending_keywords(region=region, category_id=category)
     category_distribution = get_category_distribution(region)
-    category_age_distribution = get_category_age_distribution(region)
-    top_channels, channel_data_age = get_top_channels(region)
-    
-    return jsonify({
-        "trending_keywords": trending_keywords,
-        "keyword_age": keyword_age,
-        "category_distribution": category_distribution,
-        "category_age": category_age_distribution,
-        "top_channels": top_channels,
-        #"channel_age": channel_age
-    })
+    top_channels = fetch_top_channels(region=region, category_id=category, max_results=10)
+    updated_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+
+    return jsonify(
+        {
+            "region": region,
+            "category": category,
+            "trending_keywords": trending_keywords,
+            "category_distribution": category_distribution,
+            "top_channels": top_channels,
+            "updated_at": updated_at,
+        }
+    )
+
 
 @app.route("/category/age-visual")
 def category_age_visual():
-    regions = get_all_regions()
-    default_region = get_default_region()
-    #print("default_region: ", default_region); #time.sleep(300)
-    categories = get_available_categories(creo_api_key, default_region)
-
-    region = request.args.get("region", default_region)
-    plot_img = visualise_category_age_distribution_base64(default_region)
-    return render_template("age_visual.html", plot_img=plot_img, region=default_region)
-
-@app.route('/analytics')
-def analytics():
-    analytics_data = fetch_youtube_analytics(creo_channel_id)
-
-    def generate_plot(x, y):
-        return {
-            "labels": x,
-            "values": y
-        }
-
-    x_labels = [(datetime.date.today() - datetime.timedelta(days=i)).strftime('%a') for i in reversed(range(7))]
-    y_values = analytics_data["daily_views"]
-
-    chart_data = generate_plot(x_labels, y_values)
-
-    return render_template('analytics.html',
-                           analytics=analytics_data,
-                           chart_data=chart_data)
-
-
-
-#@app.route("/analytics/overview")
-#def video_analytics():
-    #data = fetch_youtube_analytics(creo_channel_id)
-    #chart = generate_plot(data)
-    #return jsonify({"metrics": data, "chart_url": chart})
-
-
-@app.route("/seo/keywords", methods=["POST"])
-def keyword_research():
-    content = request.json['text']
-    keywords = extract_keywords([content])
-    return jsonify({"keywords": keywords})
+    default_region = get_default_region(req=request)
+    return render_template("age_visual.html", region=default_region)

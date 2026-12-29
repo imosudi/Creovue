@@ -1,31 +1,27 @@
-
 {% extends "base.html" %}
 {% block title %}{{ page_title }} | Creovue{% endblock %}
-
-{% block styles %}
-<!-- (Styles remain unchanged, as already provided above) -->
-{{ super() }}
-<style>
-/* (The entire CSS block you provided earlier remains here unchanged) */
-</style>
-{% endblock %}
 
 {% block content %}
 <div class="container-fluid py-4">
     <div class="row mb-4">
         <div class="col">
             <h2 class="mb-3">{{ page_title }}</h2>
-            <p class="text-muted">Real-time trend analysis and insights for content creators</p>
+            <p class="text-muted">Live YouTube Data API v3 trend insights by region and category.</p>
         </div>
         <div class="col-auto">
-            <div id="last-updated" class="text-muted small"></div>
+            <div id="last-updated" class="text-muted small">{% if updated_at %}Updated {{ updated_at }}{% endif %}</div>
         </div>
     </div>
-    
-    <!-- Filter Controls -->
+
+    {% if error %}
+    <div id="trends-error" class="alert alert-warning" role="alert">{{ error }}</div>
+    {% else %}
+    <div id="trends-error" class="alert alert-warning d-none" role="alert"></div>
+    {% endif %}
+
     <div class="filter-section mb-4">
-        <div class="row align-items-center">
-            <div class="col-md-3">
+        <div class="row align-items-end g-3">
+            <div class="col-md-4">
                 <label for="region-select" class="form-label">Region</label>
                 <select id="region-select" class="form-select">
                     {% for region in regions %}
@@ -33,110 +29,89 @@
                     {% endfor %}
                 </select>
             </div>
-            <div class="col-md-3">
+            <div class="col-md-4">
                 <label for="category-select" class="form-label">Category</label>
                 <select id="category-select" class="form-select">
                     <option value="">All Categories</option>
                     {% for category in categories %}
-                    <option value="{{ category }}">{{ category }}</option>
+                    <option value="{{ category.id }}">{{ category.title }}</option>
                     {% endfor %}
                 </select>
             </div>
             <div class="col-md-4">
-                <label for="keyword-search" class="form-label">Search Keywords</label>
-                <input type="text" id="keyword-search" class="form-control" placeholder="Filter or search keywords...">
-            </div>
-            <div class="col-md-2 d-flex align-items-end">
-                <button id="refresh-data" class="btn btn-primary w-100">
-                    <i class="bi bi-arrow-clockwise"></i> Refresh Data
-                </button>
+                <button id="refresh-data" class="btn btn-primary w-100">Refresh Data</button>
             </div>
         </div>
     </div>
 
     <div class="row">
-        <!-- Trending Keywords -->
         <div class="col-md-6 col-lg-4 mb-4">
-            <div class="card trend-card h-100 position-relative">
-                <div class="loading-overlay" id="keywords-loading">
-                    <div class="spinner"></div>
-                </div>
+            <div class="card trend-card h-100">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <h5 class="mb-0">Trending Keywords</h5>
-                    <span class="badge bg-info">Top </span>
+                    <span class="badge bg-info">Live</span>
                 </div>
                 <div class="card-body">
                     <div id="keywords-container" class="d-flex flex-wrap gap-2">
                         {% for keyword in trending_keywords %}
-                        <span class="keyword-badge bg-gradient text-white px-3 py-1"
-                              title="Estimated relevance score: {{ keyword.score }}">
-                            <i class="bi bi-fire me-1 text-warning"></i> {{ keyword.name | truncate(30) }}
+                        <span class="keyword-badge bg-primary text-white px-3 py-1 rounded"
+                              title="Trend score: {{ keyword.trend_score }}">
+                            {{ keyword.name | truncate(30) }}
                         </span>
+                        {% else %}
+                        <p class="text-muted mb-0">No keyword data available.</p>
                         {% endfor %}
                     </div>
-                </div>
-                
-                <div class="card-footer">
-                    <div class="data-age" id="keywords-age">Updated {{ keyword_age }}</div>
                 </div>
             </div>
         </div>
 
-        <!-- Category Distribution -->
         <div class="col-md-6 col-lg-4 mb-4">
-            <div class="card trend-card h-100 position-relative">
-                <div class="loading-overlay" id="category-loading">
-                    <div class="spinner"></div>
-                </div>
+            <div class="card trend-card h-100">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <h5 class="mb-0">Category Distribution</h5>
                     <span class="badge bg-secondary">Overview</span>
                 </div>
                 <div class="card-body">
-                    <ul class="list-group list-group-flush">
+                    <ul id="category-list" class="list-group list-group-flush">
                         {% for category in category_distribution %}
                         <li class="list-group-item d-flex justify-content-between align-items-center">
-                            {{ category.name }}   {#{ category.count }#} 
-                            <span class="badge bg-success">{{ category.percentage }}% </span>
+                            {{ category.name }}
+                            <span class="badge bg-success">{{ category.percentage }}%</span>
                         </li>
+                        {% else %}
+                        <li class="list-group-item text-muted">No category distribution available.</li>
                         {% endfor %}
                     </ul>
                 </div>
-                <!--div class="card-footer">
-                    <div class="data-age" id="category-age">Updated {#{ category_age }#}</div>
-                </div-->
             </div>
         </div>
 
-        <!-- Top Channels -->
         <div class="col-md-12 col-lg-4 mb-4">
-            <div class="card trend-card h-100 position-relative">
-                <div class="loading-overlay" id="channels-loading">
-                    <div class="spinner"></div>
-                </div>
+            <div class="card trend-card h-100">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <h5 class="mb-0">Top Channels</h5>
-                    <span class="badge bg-warning text-dark">Curated</span>
+                    <span class="badge bg-warning text-dark">Trending</span>
                 </div>
                 <div class="card-body">
-                    <ul class="list-group list-group-flush">
+                    <ul id="channels-list" class="list-group list-group-flush">
                         {% for channel in top_channels %}
                         <li class="list-group-item d-flex align-items-center">
-                            <img src="{{ channel.avatar_url }}" alt="{{ channel.name }}" class="channel-avatar me-3">
+                            {% if channel.avatar_url %}
+                            <img src="{{ channel.avatar_url }}" alt="{{ channel.name }}" class="channel-avatar me-3" width="40" height="40">
+                            {% endif %}
                             <div>
                                 <div><strong>{{ channel.name }}</strong></div>
                                 <div class="text-muted small">{{ channel.subscribers }} subscribers</div>
                             </div>
                         </li>
+                        {% else %}
+                        <li class="list-group-item text-muted">No top channel data available.</li>
                         {% endfor %}
                     </ul>
-                </div>
-                <div class="card-footer">
-                    <div class="data-age" id="channels-age">Updated {{ channel_age }}</div>
                 </div>
             </div>
         </div>
     </div>
 </div>
 {% endblock %}
-

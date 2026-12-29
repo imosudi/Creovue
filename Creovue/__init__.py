@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 
-import time
-from flask import Flask, jsonify, render_template, request
+from flask import Flask
 from flask_moment import Moment
 
-app = Flask(__name__)
+from Creovue.app_secrets import flask_secret
 
+app = Flask(__name__)
+app.secret_key = flask_secret
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
 moment = Moment(app)
 
-
-import Creovue.routes
+import Creovue.routes  # noqa: E402, F401
