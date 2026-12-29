@@ -5,24 +5,46 @@
 {% block content %}
 <div class="card p-4">
     <h1 class="h3 mb-2">Terms of Service</h1>
-    <p class="text-muted small mb-4">Last updated: December 29, 2026 &middot; Operator: Creovue (Powered by Daybreak Afrika Technologies)</p>
+    <p class="text-muted small mb-4">
+        Last updated: December 29, 2026 &middot; Creovue is a product of
+        <a href="https://daybreakafrika.com.ng" target="_blank" rel="noopener noreferrer">Daybreak Afrika Technologies</a>
+        &middot; Grow with verified data, not guesswork.
+    </p>
 
-    <h2 class="h5 mt-3">1. Acceptance of Terms</h2>
-    <p>By accessing or using Creovue, you agree to these Terms of Service.</p>
+    <h2 class="h5 mt-3">1. Operator &amp; Acceptance</h2>
+    <p><strong>Creovue</strong> is operated by <strong>Daybreak Afrika Technologies</strong> (<a href="https://daybreakafrika.com.ng" target="_blank" rel="noopener noreferrer">daybreakafrika.com.ng</a>). By accessing or using Creovue, you agree to these Terms of Service. You confirm that you are at least 16 years old (or have legal authority if acting on behalf of a business) and are responsible for keeping your Google account credentials secure.</p>
 
-    <h2 class="h5 mt-3">2. YouTube Terms of Service</h2>
-    <p>Creovue integrates with YouTube API Services. By using Creovue, you also agree to be bound by the <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">YouTube Terms of Service</a>.</p>
+    <h2 class="h5 mt-3">2. YouTube &amp; Google Terms</h2>
+    <p>By using Creovue, you agree to be bound by the <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">YouTube Terms of Service</a> and acknowledge the <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google Privacy Policy</a>. Creovue is an independent product and is not affiliated with, sponsored, or endorsed by YouTube or Google LLC.</p>
 
-    <h2 class="h5 mt-3">3. Service Scope</h2>
-    <p>Creovue provides creator analytics, regional trend insights, competitor comparisons, and SEO recommendations derived from public YouTube Data API v3 data. Data availability depends on upstream API quotas and service uptime.</p>
+    <h2 class="h5 mt-3">3. Service Scope &amp; Changes</h2>
+    <p>Creovue provides YouTube analytics, regional trend insights, competitor comparisons, and SEO recommendations derived from public YouTube Data API v3 data. Features may be modified, suspended, or discontinued at any time, and availability depends on upstream YouTube API quotas and infrastructure uptime.</p>
 
     <h2 class="h5 mt-3">4. Acceptable Use</h2>
-    <p>You agree not to automate scraping, exceed reasonable usage, or attempt unauthorized access to other users' accounts, Firestore documents, or admin endpoints.</p>
+    <p>You agree not to: (a) scrape or automate requests beyond the provided interface; (b) abuse YouTube API quotas or resell Creovue or its data; (c) attempt unauthorized access to other users&rsquo; data, Firestore documents, or admin routes; (d) reverse engineer the service except as permitted by mandatory law; or (e) violate applicable laws or YouTube API Services policies.</p>
 
-    <h2 class="h5 mt-3">5. Disclaimers &amp; Limitation of Liability</h2>
-    <p>Creovue is provided on an &ldquo;as is&rdquo; and &ldquo;as available&rdquo; basis without warranties of any kind. To the maximum extent permitted by law, Creovue is not liable for indirect, incidental, or consequential damages arising from your use of the service or upstream API outages.</p>
+    <h2 class="h5 mt-3">5. User Content &amp; Channel Data</h2>
+    <p>You retain all rights in your channel data. You grant Daybreak Afrika Technologies a limited license to process the Channel IDs and preferences you submit solely to operate Creovue for you, and you warrant that you have the right to submit any Channel IDs you add.</p>
 
-    <h2 class="h5 mt-3">6. Termination &amp; Contact</h2>
-    <p class="mb-0">You may stop using Creovue and delete your account data at any time in <a href="{{ url_for('settings') }}">Settings</a>. Questions may be directed to <a href="mailto:imosudi@gmail.com">imosudi@gmail.com</a>.</p>
+    <h2 class="h5 mt-3">6. Intellectual Property</h2>
+    <p>The Creovue name, logo, software, and interface are owned by Daybreak Afrika Technologies. No license is granted except the limited right to use the service under these Terms. Any feedback you submit may be used to improve Creovue without obligation to you.</p>
+
+    <h2 class="h5 mt-3">7. Disclaimers</h2>
+    <p>Creovue analytics are informational only, derived from public YouTube Data API v3 responses that may be cached, delayed, or incomplete. Creovue does not guarantee channel growth, views, revenue, or search rankings, and does not provide financial or legal advice. The service is provided &ldquo;as is&rdquo; and &ldquo;as available&rdquo; without warranties of any kind.</p>
+
+    <h2 class="h5 mt-3">8. Limitation of Liability</h2>
+    <p>To the maximum extent permitted by law, Daybreak Afrika Technologies shall not be liable for any indirect, incidental, special, consequential, or punitive damages, or any loss of profits, revenue, or data. Our total aggregate liability for any claim arising from your use of Creovue is capped at <strong>$0 USD</strong> (zero dollars). Nothing in these Terms excludes or limits liability for fraud, willful misconduct, or death or personal injury caused by negligence where such exclusion is prohibited by law.</p>
+
+    <h2 class="h5 mt-3">9. Indemnity</h2>
+    <p>You agree to indemnify and hold harmless Daybreak Afrika Technologies from any claims, damages, or expenses arising from your misuse of Creovue, breach of these Terms, or infringement of third-party rights.</p>
+
+    <h2 class="h5 mt-3">10. Termination</h2>
+    <p>We may suspend or terminate your access for breach of these Terms, abuse, legal requirements, or upstream API changes. You may delete your account and stored data at any time in <a href="{{ url_for('settings') }}">Settings</a>.</p>
+
+    <h2 class="h5 mt-3">11. Governing Law &amp; General Terms</h2>
+    <p>These Terms are governed by the <strong>laws of the Federal Republic of Nigeria</strong>, subject to mandatory consumer protections in your country of residence. If any provision is held invalid, the remaining provisions remain in effect. These Terms constitute the entire agreement between you and Daybreak Afrika Technologies regarding Creovue. You may not assign these Terms without our consent; failure to enforce a right is not a waiver. Legal notices may be sent to <a href="mailto:imosudi@gmail.com">imosudi@gmail.com</a>.</p>
+
+    <h2 class="h5 mt-3">12. Changes to These Terms</h2>
+    <p class="mb-0">We will post material changes to these Terms on this page with an updated effective date. Continued use of Creovue after changes take effect constitutes acceptance of the revised Terms.</p>
 </div>
 {% endblock %}

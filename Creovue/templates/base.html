@@ -58,8 +58,11 @@
     <div class="app-shell">
         <aside class="app-sidebar" aria-label="Primary Navigation">
             <a class="brand-link" href="{{ url_for('home') }}">
-                <img src="{{ url_for('static', filename='images/logo.png') }}" alt="Creovue Logo" width="32" height="32" class="rounded-circle">
-                <span>Creovue</span>
+                <img src="{{ url_for('static', filename='images/logo.png') }}" alt="Creovue Logo" width="32" height="32" class="rounded-circle flex-shrink-0">
+                <div class="lh-sm">
+                    <div>Creovue</div>
+                    <div class="text-muted" style="font-size: 0.65rem; font-weight: 500;">YouTube Analytics &amp; Trend Intelligence</div>
+                </div>
             </a>
 
             <nav class="sidebar-nav">
@@ -78,9 +81,12 @@
         <div class="app-main-wrap">
             <header class="app-topbar">
                 <div class="d-flex align-items-center gap-2">
-                    <a class="d-flex d-lg-none align-items-center gap-2 fw-bold text-decoration-none" href="{{ url_for('home') }}" style="color: var(--text-primary);">
-                        <img src="{{ url_for('static', filename='images/logo.png') }}" alt="Creovue Logo" width="28" height="28" class="rounded-circle">
-                        <span>Creovue</span>
+                    <a class="d-flex d-lg-none align-items-center gap-2 text-decoration-none" href="{{ url_for('home') }}" style="color: var(--text-primary);">
+                        <img src="{{ url_for('static', filename='images/logo.png') }}" alt="Creovue Logo" width="28" height="28" class="rounded-circle flex-shrink-0">
+                        <div class="lh-sm">
+                            <div class="fw-bold" style="font-size: 0.95rem;">Creovue</div>
+                            <div class="text-muted" style="font-size: 0.62rem;">YouTube Analytics &amp; Trend Intelligence</div>
+                        </div>
                     </a>
                     {% if current_user and user_profile and user_profile.channel_ids %}
                     <form method="POST" action="{{ url_for('dashboard') }}" class="d-none d-md-flex align-items-center gap-2">
@@ -111,7 +117,11 @@
             </main>
 
             <footer class="app-footer d-flex flex-wrap justify-content-between align-items-center gap-2">
-                <span>Powered by Daybreak Afrika Technologies</span>
+                <div>
+                    <span>Creovue is a product of <a href="https://daybreakafrika.com.ng" target="_blank" rel="noopener noreferrer">Daybreak Afrika Technologies</a></span>
+                    <span class="mx-2">&middot;</span>
+                    <span>From the makers of Inside Digital Systems</span>
+                </div>
                 <div class="d-flex gap-3">
                     <a href="{{ url_for('privacy') }}">Privacy</a>
                     <a href="{{ url_for('terms') }}">Terms</a>

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Creovue">
+  <defs>
+    <linearGradient id="creoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3E63DD"/>
+      <stop offset="100%" stop-color="#A259FF"/>
+    </linearGradient>
+  </defs>
+  <circle cx="32" cy="32" r="30" fill="url(#creoGrad)"/>
+  <circle cx="32" cy="32" r="22" fill="#0B0F19"/>
+  <polygon points="27,22 45,32 27,42" fill="url(#creoGrad)"/>
+</svg>

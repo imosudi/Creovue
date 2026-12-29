@@ -96,7 +96,7 @@ def add_security_and_perf_headers(response):
         "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; "
         "font-src 'self' https://fonts.gstatic.com https://cdn.jsdelivr.net; "
         "img-src 'self' data: https:; "
-        "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; "
+        "connect-src 'self' https://cdn.jsdelivr.net https://*.googleapis.com https://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; "
         "frame-src https://*.firebaseapp.com https://accounts.google.com;",
     )
     if request.path.startswith("/static/"):
@@ -157,14 +157,14 @@ def offline():
 
 @app.route("/robots.txt")
 def robots_txt():
-    base = request.url_root.rstrip("/")
+    base = "https://creovue.cloud.run"
     body = f"User-agent: *\nAllow: /\nDisallow: /admin\nSitemap: {base}/sitemap.xml\n"
     return Response(body, mimetype="text/plain")
 
 
 @app.route("/sitemap.xml")
 def sitemap_xml():
-    base = request.url_root.rstrip("/")
+    base = "https://creovue.cloud.run"
     urls = ["/", "/trends", "/login", "/privacy", "/terms", "/category/age-visual"]
     entries = "".join(f"<url><loc>{base}{u}</loc></url>" for u in urls)
     xml = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{entries}</urlset>'
