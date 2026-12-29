@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+
+{% block title %}Admin | Creovue{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="mb-1">Admin Backend</h2>
+        <p class="text-muted mb-0">System health, cache management, diagnostics, and user overview.</p>
+    </div>
+</div>
+
+{% if message %}
+<div class="alert alert-success" role="alert">{{ message }}</div>
+{% endif %}
+{% if error %}
+<div class="alert alert-danger" role="alert">{{ error }}</div>
+{% endif %}
+
+<div class="row mb-4">
+    <div class="col-md-3 mb-3">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <h6 class="text-muted">YouTube API Key</h6>
+                <p class="h5 fw-bold mb-0">{{ "Configured" if health.youtube_key_set else "Missing" }}</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <h6 class="text-muted">Firestore</h6>
+                <p class="h5 fw-bold mb-0">{{ "Connected" if health.firestore_connected else "Not Configured" }}</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <h6 class="text-muted">Firebase Web Auth</h6>
+                <p class="h5 fw-bold mb-0">{{ "Configured" if health.firebase_web_configured else "Not Configured" }}</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <h6 class="text-muted">Trend Cache Entries</h6>
+                <p class="h5 fw-bold mb-0">{{ cache_stats.entries }}</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm mb-4">
+    <div class="card-header">Operations</div>
+    <div class="card-body d-flex flex-wrap gap-2">
+        <form method="POST" action="{{ url_for('admin_clear_cache') }}">
+            <button type="submit" class="btn btn-outline-warning">Clear Trend Cache</button>
+        </form>
+        <form method="POST" action="{{ url_for('admin_test_youtube_api') }}">
+            <button type="submit" class="btn btn-outline-primary">Validate YouTube API Key</button>
+        </form>
+    </div>
+</div>
+
+<div class="card shadow-sm mb-4">
+    <div class="card-header">Registered Users ({{ users | length }})</div>
+    <div class="card-body p-0">
+        {% if users %}
+        <div class="table-responsive">
+            <table class="table table-sm table-striped mb-0">
+                <thead>
+                    <tr>
+                        <th>Email</th>
+                        <th>Name</th>
+                        <th>Saved Channels</th>
+                        <th>Active Channel</th>
+                        <th>Updated</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for u in users %}
+                    <tr>
+                        <td>{{ u.email }}</td>
+                        <td>{{ u.name }}</td>
+                        <td>{{ u.channel_ids | length }}</td>
+                        <td><code>{{ u.active_channel_id or "-" }}</code></td>
+                        <td class="small text-muted">{{ u.updated_at or "-" }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="text-muted p-3 mb-0">No Firestore user records found (or Firestore is not connected).</p>
+        {% endif %}
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-header">Recent Server Events ({{ events | length }})</div>
+    <div class="card-body p-0">
+        {% if events %}
+        <div class="table-responsive">
+            <table class="table table-sm mb-0">
+                <thead>
+                    <tr>
+                        <th>Time</th>
+                        <th>Source</th>
+                        <th>Message</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for ev in events %}
+                    <tr>
+                        <td class="small text-muted">{{ ev.timestamp }}</td>
+                        <td><code>{{ ev.source }}</code></td>
+                        <td class="small">{{ ev.message }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="text-muted p-3 mb-0">No recent server error events recorded.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

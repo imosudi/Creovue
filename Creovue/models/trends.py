@@ -60,6 +60,14 @@ def handle_api_error(func):
     return wrapper
 
 
+def get_cache_stats():
+    """Return summary of in-memory trend cache entries."""
+    return {
+        "entries": len(_trend_cache),
+        "keys": list(_trend_cache.keys()),
+    }
+
+
 def clear_trend_cache():
     """Clear all cached trend data."""
     _trend_cache.clear()

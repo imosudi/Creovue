@@ -34,6 +34,7 @@ Set these in `.env` locally or via Cloud Run / Secret Manager in production (nam
 - `FIREBASE_PROJECT_ID` — Firebase / Google Cloud project ID for Auth & Firestore.
 - `FIREBASE_WEB_API_KEY` — Firebase Web API key for client-side Google Sign-In.
 - `FIREBASE_AUTH_DOMAIN` — Firebase Auth domain (e.g. `<project>.firebaseapp.com`).
+- `ADMIN_EMAILS` — Comma-separated list of admin email addresses for `/admin` (defaults to `imosudi@gmail.com`).
 
 ## Local Run
 

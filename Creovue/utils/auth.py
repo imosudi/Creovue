@@ -1,16 +1,51 @@
 """Firebase Authentication and Firestore user profile helpers."""
 
+from collections import deque
 from datetime import datetime, timezone
 from functools import wraps
 import logging
 import os
 
-from flask import jsonify, redirect, request, session, url_for
+from flask import abort, jsonify, redirect, request, session, url_for
 
 logger = logging.getLogger(__name__)
 
 _firebase_app = None
 _firestore_db = None
+_recent_events = deque(maxlen=50)
+
+
+def record_system_event(source, message):
+    """Record a server-side diagnostic event for the admin dashboard."""
+    _recent_events.appendleft(
+        {
+            "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
+            "source": source,
+            "message": str(message),
+        }
+    )
+
+
+def get_recent_events():
+    """Return recent server-side diagnostic events."""
+    return list(_recent_events)
+
+
+def get_admin_emails():
+    """Return normalized set of admin email addresses."""
+    raw = os.environ.get("ADMIN_EMAILS", "imosudi@gmail.com")
+    return {email.strip().lower() for email in raw.split(",") if email.strip()}
+
+
+def is_admin(user=None):
+    """Return True if the user has admin privileges."""
+    current = user if user is not None else get_current_user()
+    if not current:
+        return False
+    if current.get("admin") is True:
+        return True
+    email = (current.get("email") or "").strip().lower()
+    return bool(email and email in get_admin_emails())
 
 
 def _is_firebase_configured():
@@ -90,6 +125,7 @@ def get_current_user():
                     "email": decoded.get("email", ""),
                     "name": decoded.get("name", ""),
                     "picture": decoded.get("picture", ""),
+                    "admin": bool(decoded.get("admin", False)),
                 }
             except Exception as exc:
                 logger.warning("Invalid Bearer token: %s", exc)
@@ -112,6 +148,45 @@ def login_required(view_func):
         return view_func(*args, **kwargs)
 
     return wrapper
+
+
+def admin_required(view_func):
+    """Require an authenticated admin user."""
+    @wraps(view_func)
+    def wrapper(*args, **kwargs):
+        user = get_current_user()
+        if user is None:
+            if request.is_json or request.path.startswith("/api/"):
+                return jsonify({"error": "Authentication required"}), 401
+            return redirect(url_for("login", next=request.path))
+        if not is_admin(user):
+            if request.is_json or request.path.startswith("/api/"):
+                return jsonify({"error": "Admin access required"}), 403
+            abort(403)
+        return view_func(*args, **kwargs)
+
+    return wrapper
+
+
+def list_users_summary(limit=50):
+    """Return user profiles from Firestore for the admin dashboard."""
+    db = get_firestore_client()
+    if db is None:
+        return []
+    users = []
+    for doc in db.collection("users").limit(limit).stream():
+        data = doc.to_dict() or {}
+        users.append(
+            {
+                "uid": data.get("uid", doc.id),
+                "email": data.get("email", ""),
+                "name": data.get("name", ""),
+                "channel_ids": data.get("channel_ids", []),
+                "active_channel_id": data.get("active_channel_id"),
+                "updated_at": data.get("updated_at", ""),
+            }
+        )
+    return users
 
 
 def get_user_profile(uid):

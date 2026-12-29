@@ -131,3 +131,30 @@ def test_age_visual_page_has_no_simulated_chart(client):
     resp = client.get("/category/age-visual")
     assert resp.status_code == 200
     assert b"YouTube Analytics OAuth" in resp.data
+
+
+def test_admin_access_control(client):
+    # Unauthenticated redirects to login
+    anon = client.get("/admin", follow_redirects=False)
+    assert anon.status_code == 302
+    assert "/login" in anon.headers["Location"]
+
+    # Non-admin user gets 403
+    with client.session_transaction() as sess:
+        sess["user"] = {"uid": "u2", "email": "viewer@example.com", "name": "Viewer"}
+    non_admin = client.get("/admin")
+    assert non_admin.status_code == 403
+
+    clear_non_admin = client.post("/admin/clear-cache")
+    assert clear_non_admin.status_code == 403
+
+    # Admin user gets 200
+    with client.session_transaction() as sess:
+        sess["user"] = {"uid": "admin1", "email": "imosudi@gmail.com", "name": "Admin"}
+    admin_resp = client.get("/admin")
+    assert admin_resp.status_code == 200
+    assert b"Admin Backend" in admin_resp.data
+
+    clear_admin = client.post("/admin/clear-cache")
+    assert clear_admin.status_code == 200
+    assert b"Trend cache cleared." in clear_admin.data

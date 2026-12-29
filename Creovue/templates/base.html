@@ -46,6 +46,11 @@
                     <li class="nav-item">
                         <a class="nav-link{% if request.endpoint == 'seo' %} active{% endif %}" href="{{ url_for('seo') }}">SEO</a>
                     </li>
+                    {% if is_admin_user %}
+                    <li class="nav-item">
+                        <a class="nav-link{% if request.endpoint == 'admin_dashboard' %} active{% endif %}" href="{{ url_for('admin_dashboard') }}">Admin</a>
+                    </li>
+                    {% endif %}
                     {% if current_user %}
                     <li class="nav-item ms-lg-3">
                         <span class="navbar-text small me-2">{{ current_user.name or current_user.email }}</span>

@@ -17,31 +17,42 @@ from Creovue.logic import extract_keywords
 from Creovue.models.analytics import process_channel_analytics
 from Creovue.models.seo import get_seo_recommendations
 from Creovue.models.trends import (
+    clear_trend_cache,
     fetch_top_channels,
     fetch_trending_keywords,
     get_all_regions,
     get_available_categories,
+    get_cache_stats,
     get_category_distribution,
     get_default_region,
     get_top_channels,
 )
 from Creovue.utils.auth import (
+    admin_required,
     get_current_user,
+    get_firestore_client,
+    get_recent_events,
     get_user_profile,
+    is_admin,
+    list_users_summary,
     login_required,
+    record_system_event,
     remove_user_channel,
     save_user_profile,
     verify_firebase_token,
 )
+from Creovue.utils.yt_api import validate_api_key
 
 logger = logging.getLogger(__name__)
 
 
 @app.context_processor
 def inject_global_context():
-    """Expose current_user and public Firebase web config to all templates."""
+    """Expose current_user, admin flag, and public Firebase web config to templates."""
+    user = get_current_user()
     return {
-        "current_user": get_current_user(),
+        "current_user": user,
+        "is_admin_user": is_admin(user),
         "firebase_config": {
             "apiKey": firebase_web_api_key or "",
             "authDomain": firebase_auth_domain
@@ -141,12 +152,14 @@ def dashboard():
             analytics = process_channel_analytics(active_channel)
         except ValueError as exc:
             logger.warning("Dashboard channel lookup issue for %s: %s", active_channel, exc)
+            record_system_event("dashboard", exc)
             if "No channel found" in str(exc):
                 error = "No YouTube channel found for that ID. Please check that your Channel ID starts with UC and try again."
             else:
                 error = "Live YouTube channel metrics are temporarily unavailable. Please try again later."
         except Exception as exc:
             logger.error("Dashboard analytics error for %s: %s", active_channel, exc)
+            record_system_event("dashboard", exc)
             error = "Unable to load YouTube channel metrics right now. Please try again later."
 
     return render_template(
@@ -313,3 +326,47 @@ def trend_data():
 def category_age_visual():
     default_region = get_default_region(req=request)
     return render_template("age_visual.html", region=default_region)
+
+
+def _render_admin_page(message=None, error=None):
+    health = {
+        "youtube_key_set": bool(creo_api_key),
+        "firestore_connected": get_firestore_client() is not None,
+        "firebase_web_configured": bool(firebase_web_api_key and firebase_project_id),
+    }
+    return render_template(
+        "admin.html",
+        health=health,
+        cache_stats=get_cache_stats(),
+        users=list_users_summary(),
+        events=get_recent_events(),
+        message=message,
+        error=error,
+    )
+
+
+@app.route("/admin")
+@admin_required
+def admin_dashboard():
+    return _render_admin_page()
+
+
+@app.route("/admin/clear-cache", methods=["POST"])
+@admin_required
+def admin_clear_cache():
+    clear_trend_cache()
+    return _render_admin_page(message="Trend cache cleared.")
+
+
+@app.route("/admin/test-youtube-api", methods=["POST"])
+@admin_required
+def admin_test_youtube_api():
+    if not creo_api_key:
+        return _render_admin_page(error="YouTube API key is not configured in environment.")
+    try:
+        if validate_api_key():
+            return _render_admin_page(message="YouTube Data API v3 key is valid.")
+        return _render_admin_page(error="YouTube Data API v3 rejected the configured key.")
+    except Exception as exc:
+        record_system_event("admin_test_youtube_api", exc)
+        return _render_admin_page(error=f"YouTube API validation failed: {exc}")
