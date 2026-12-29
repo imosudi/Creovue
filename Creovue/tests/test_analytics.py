@@ -108,6 +108,11 @@ def test_trends_error_returns_honest_empty_state_no_sample_data(client, monkeypa
     assert payload["trending_keywords"] == []
     assert payload["top_channels"] == []
     assert "error" in payload
+    assert "CREO_API_KEY" not in payload["error"]
+
+    trends_resp = client.get("/trends")
+    assert trends_resp.status_code == 200
+    assert b"CREO_API_KEY" not in trends_resp.data
 
 
 def test_get_default_region_uses_request_not_server_ip():

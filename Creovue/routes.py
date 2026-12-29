@@ -139,9 +139,15 @@ def dashboard():
     if active_channel:
         try:
             analytics = process_channel_analytics(active_channel)
+        except ValueError as exc:
+            logger.warning("Dashboard channel lookup issue for %s: %s", active_channel, exc)
+            if "No channel found" in str(exc):
+                error = "No YouTube channel found for that ID. Please check that your Channel ID starts with UC and try again."
+            else:
+                error = "Live YouTube channel metrics are temporarily unavailable. Please try again later."
         except Exception as exc:
             logger.error("Dashboard analytics error for %s: %s", active_channel, exc)
-            error = f"Unable to load YouTube channel data: {exc}"
+            error = "Unable to load YouTube channel metrics right now. Please try again later."
 
     return render_template(
         "dashboard.html",
@@ -172,9 +178,15 @@ def analytics():
                 "labels": [v["title"][:24] + ("..." if len(v["title"]) > 24 else "") for v in reversed(recent)],
                 "values": [v["views"] for v in reversed(recent)],
             }
+        except ValueError as exc:
+            logger.warning("Analytics channel lookup issue for %s: %s", active_channel, exc)
+            if "No channel found" in str(exc):
+                error = "No YouTube channel found for that ID. Please check your Channel ID on the Dashboard."
+            else:
+                error = "Live channel analytics are temporarily unavailable. Please try again later."
         except Exception as exc:
             logger.error("Analytics error for %s: %s", active_channel, exc)
-            error = f"Unable to load channel analytics: {exc}"
+            error = "Unable to load channel analytics right now. Please try again later."
 
     return render_template(
         "analytics.html",
@@ -199,7 +211,8 @@ def seo():
                 if recommendations and recommendations.get("error"):
                     error = recommendations["error"]
             except Exception as exc:
-                error = f"Error fetching SEO data: {exc}"
+                logger.error("SEO error for keyword '%s': %s", keyword, exc)
+                error = "Unable to fetch SEO recommendations right now. Please try again later."
         else:
             error = "Please enter a valid keyword."
     return render_template("seo.html", recommendations=recommendations, error=error)
@@ -231,7 +244,8 @@ def trends():
     updated_at = None
 
     if not creo_api_key:
-        error = "YouTube Data API key is not configured. Live trend data is unavailable."
+        logger.error("Trends requested but CREO_API_KEY is not configured.")
+        error = "Live trend data is temporarily unavailable. Please try again later."
     else:
         try:
             categories = get_available_categories(creo_api_key, default_region)
@@ -239,10 +253,10 @@ def trends():
             category_distribution = get_category_distribution(default_region)
             top_channels, updated_at = get_top_channels(default_region)
             if not trending_keywords and not category_distribution and not top_channels:
-                error = "No live trend data returned from YouTube Data API v3 for this region."
+                error = "No live trend data is available for this region right now."
         except Exception as exc:
             logger.error("Trends error: %s", exc)
-            error = f"Unable to fetch live trend data: {exc}"
+            error = "Unable to fetch live trend data right now. Please try again later."
 
     return render_template(
         "trends.html",
@@ -264,10 +278,11 @@ def trend_data():
     category = request.args.get("category") or None
 
     if not creo_api_key:
+        logger.error("/api/trend_data requested but CREO_API_KEY is not configured.")
         return (
             jsonify(
                 {
-                    "error": "YouTube Data API key is not configured.",
+                    "error": "Live trend data is temporarily unavailable.",
                     "trending_keywords": [],
                     "category_distribution": [],
                     "top_channels": [],
