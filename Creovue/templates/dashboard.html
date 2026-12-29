@@ -23,12 +23,28 @@
             <div class="col-md-8">
                 <label for="channel-id-input" class="form-label">YouTube Channel ID</label>
                 <input type="text" id="channel-id-input" name="channel_id" class="form-control"
-                       placeholder="UCxxxxxxxxxxxxxxxxxxxxxx" value="{{ active_channel or '' }}" required>
+                       placeholder="UC_x5XG1OV2P6uZZ5FSM9Ttw" value="{{ active_channel or '' }}" required>
             </div>
             <div class="col-md-4">
                 <button type="submit" name="action" value="save" class="btn btn-primary w-100">Save &amp; Load Channel</button>
             </div>
         </form>
+
+        <div class="mt-2">
+            <a class="small text-decoration-none" data-bs-toggle="collapse" href="#channelIdHelp" role="button" aria-expanded="false" aria-controls="channelIdHelp">
+                How do I find my YouTube Channel ID?
+            </a>
+            <div class="collapse mt-2" id="channelIdHelp">
+                <div class="card card-body bg-light small">
+                    <p class="mb-2">A YouTube Channel ID is a 24-character string starting with <code>UC</code> (different from your <code>@handle</code>). You can find yours in any of three ways:</p>
+                    <ol class="mb-0 ps-3">
+                        <li class="mb-1"><strong>YouTube Advanced Settings (fastest):</strong> Sign in to YouTube, open <a href="https://www.youtube.com/account_advanced" target="_blank" rel="noopener noreferrer">youtube.com/account_advanced</a>, and copy the value next to <strong>Channel ID</strong>.</li>
+                        <li class="mb-1"><strong>From your channel page:</strong> Go to your channel, click <strong>...more</strong> in the description (or <strong>About</strong>), click <strong>Share channel</strong>, and select <strong>Copy channel ID</strong>.</li>
+                        <li><strong>YouTube Studio:</strong> Open <a href="https://studio.youtube.com" target="_blank" rel="noopener noreferrer">YouTube Studio</a> &rarr; <strong>Customization</strong> &rarr; <strong>Basic info</strong> (or check the URL: <code>studio.youtube.com/channel/UC...</code>).</li>
+                    </ol>
+                </div>
+            </div>
+        </div>
 
         {% if profile and profile.channel_ids %}
         <div class="mt-3">
