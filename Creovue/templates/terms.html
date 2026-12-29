@@ -4,19 +4,25 @@
 
 {% block content %}
 <div class="card p-4">
-    <h1 class="h3 mb-3">Terms of Service</h1>
-    <p class="text-muted small">Last updated: December 29, 2026</p>
+    <h1 class="h3 mb-2">Terms of Service</h1>
+    <p class="text-muted small mb-4">Last updated: December 29, 2026 &middot; Operator: Creovue (Isiaka Mosudi)</p>
 
-    <h2 class="h5 mt-4">1. Acceptance of Terms</h2>
-    <p>By accessing or using Creovue, you agree to be bound by these Terms of Service and the <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">YouTube Terms of Service</a>.</p>
+    <h2 class="h5 mt-3">1. Acceptance of Terms</h2>
+    <p>By accessing or using Creovue, you agree to these Terms of Service.</p>
 
-    <h2 class="h5 mt-4">2. Service Scope</h2>
-    <p>Creovue provides analytics, regional trend insights, and SEO recommendations derived from public YouTube Data API v3 responses. Availability depends on upstream YouTube API quotas and service status.</p>
+    <h2 class="h5 mt-3">2. YouTube Terms of Service</h2>
+    <p>Creovue integrates with YouTube API Services. By using Creovue, you also agree to be bound by the <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">YouTube Terms of Service</a>.</p>
 
-    <h2 class="h5 mt-4">3. Acceptable Use</h2>
-    <p>You agree not to abuse, scrape, or attempt unauthorized access to other users' accounts or Creovue backend endpoints.</p>
+    <h2 class="h5 mt-3">3. Service Scope</h2>
+    <p>Creovue provides creator analytics, regional trend insights, competitor comparisons, and SEO recommendations derived from public YouTube Data API v3 data. Data availability depends on upstream API quotas and service uptime.</p>
 
-    <h2 class="h5 mt-4">4. Termination</h2>
-    <p>You may stop using Creovue and delete your account data at any time in <a href="{{ url_for('settings') }}">Settings</a>.</p>
+    <h2 class="h5 mt-3">4. Acceptable Use</h2>
+    <p>You agree not to automate scraping, exceed reasonable usage, or attempt unauthorized access to other users' accounts, Firestore documents, or admin endpoints.</p>
+
+    <h2 class="h5 mt-3">5. Disclaimers &amp; Limitation of Liability</h2>
+    <p>Creovue is provided on an &ldquo;as is&rdquo; and &ldquo;as available&rdquo; basis without warranties of any kind. To the maximum extent permitted by law, Creovue is not liable for indirect, incidental, or consequential damages arising from your use of the service or upstream API outages.</p>
+
+    <h2 class="h5 mt-3">6. Termination &amp; Contact</h2>
+    <p class="mb-0">You may stop using Creovue and delete your account data at any time in <a href="{{ url_for('settings') }}">Settings</a>. Questions may be directed to <a href="mailto:imosudi@gmail.com">imosudi@gmail.com</a>.</p>
 </div>
 {% endblock %}

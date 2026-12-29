@@ -4,19 +4,25 @@
 
 {% block content %}
 <div class="card p-4">
-    <h1 class="h3 mb-3">Privacy Policy</h1>
-    <p class="text-muted small">Last updated: December 29, 2026</p>
+    <h1 class="h3 mb-2">Privacy Policy</h1>
+    <p class="text-muted small mb-4">Last updated: December 29, 2026 &middot; Operator: Creovue (Isiaka Mosudi)</p>
 
-    <h2 class="h5 mt-4">1. Information We Collect</h2>
-    <p>When you sign in with Google via Firebase Authentication, Creovue stores your Firebase user ID, display name, email address, and the YouTube Channel IDs and region preferences you explicitly save in Cloud Firestore.</p>
+    <h2 class="h5 mt-3">1. Data We Collect</h2>
+    <p>When you sign in with Google via Firebase Authentication, Creovue stores your Firebase user ID (UID), display name, email address, and the YouTube Channel IDs and default region preferences you save in Cloud Firestore.</p>
 
-    <h2 class="h5 mt-4">2. YouTube API Services</h2>
-    <p>Creovue uses YouTube Data API v3 to retrieve public channel statistics, trending videos, and video categories. By using Creovue, you acknowledge the <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google Privacy Policy</a>.</p>
+    <h2 class="h5 mt-3">2. YouTube API Services</h2>
+    <p>Creovue uses <strong>YouTube API Services</strong> (YouTube Data API v3) solely to retrieve <strong>public</strong> channel statistics, recent public uploads, trending videos, and video categories. Creovue does not request write access to your YouTube channel or private YouTube Analytics OAuth scopes. Use of Creovue is subject to the <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google Privacy Policy</a>.</p>
 
-    <h2 class="h5 mt-4">3. How We Use &amp; Protect Data</h2>
-    <p>Your saved channel IDs and preferences are scoped strictly to your authenticated user document in Cloud Firestore. We do not sell your personal data or share it with third-party advertisers.</p>
+    <h2 class="h5 mt-3">3. Cookies &amp; Local Storage</h2>
+    <p>Creovue uses a single <strong>HTTP-only session cookie</strong> to maintain your authenticated session and browser <code>localStorage</code> solely to remember your dark/light theme preference. We do not use third-party advertising or cross-site tracking cookies.</p>
 
-    <h2 class="h5 mt-4">4. Data Deletion</h2>
-    <p>You can remove saved channels at any time from the Dashboard, or permanently delete your account and all stored Firestore data from <a href="{{ url_for('settings') }}">Settings</a>.</p>
+    <h2 class="h5 mt-3">4. Data Sharing &amp; Security</h2>
+    <p>Your saved channel IDs and preferences are scoped strictly to your authenticated user document in Cloud Firestore. We do not sell, rent, or share your personal data with third-party advertisers.</p>
+
+    <h2 class="h5 mt-3">5. Retention &amp; Deletion</h2>
+    <p>You may remove saved channels at any time from the Dashboard, or permanently delete your account and all stored Firestore data from <a href="{{ url_for('settings') }}">Settings</a>.</p>
+
+    <h2 class="h5 mt-3">6. Contact</h2>
+    <p class="mb-0">For privacy or data-deletion inquiries, contact <a href="mailto:imosudi@gmail.com">imosudi@gmail.com</a>.</p>
 </div>
 {% endblock %}
