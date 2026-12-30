@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+
+{% block title %}Weekly Regional Trend Report ({{ region }}) | Creovue{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h1 class="h3 mb-1">Weekly Regional Trend Report ({{ region }})</h1>
+        <p class="text-muted small mb-0">Free public YouTube Data API v3 digest &middot; {{ updated_at or "Live snapshot" }}</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{{ whatsapp_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-success btn-sm">Share on WhatsApp</a>
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-copy-text="{{ summary_text }}">Copy Summary</button>
+    </div>
+</div>
+
+<div class="card p-3 mb-4">
+    <form method="GET" action="{{ url_for('weekly_report') }}" class="row g-2 align-items-end">
+        <div class="col-md-6">
+            <label for="report-region" class="form-label small fw-semibold">Select Region</label>
+            <select id="report-region" name="region" class="form-select">
+                {% for r in regions %}
+                <option value="{{ r.code }}" {% if r.code == region %}selected{% endif %}>{{ r.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-3">
+            <button type="submit" class="btn btn-primary w-100">Load Report</button>
+        </div>
+    </form>
+</div>
+
+{% if error %}
+<div class="alert alert-warning" role="alert">{{ error }}</div>
+{% else %}
+<div class="row g-4">
+    <div class="col-md-4">
+        <div class="card h-100 p-3">
+            <h2 class="h6 fw-bold mb-3">Top Rising Keywords</h2>
+            <ol class="ps-3 mb-0">
+                {% for kw in keywords[:10] %}
+                <li class="mb-1">{{ kw.name }} <span class="text-muted small tabular-nums">(score {{ kw.trend_score }})</span></li>
+                {% else %}
+                <li class="text-muted">No keywords available.</li>
+                {% endfor %}
+            </ol>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card h-100 p-3">
+            <h2 class="h6 fw-bold mb-3">Top Categories</h2>
+            <ul class="list-group list-group-flush">
+                {% for cat in categories[:6] %}
+                <li class="list-group-item d-flex justify-content-between">
+                    <span>{{ cat.name }}</span>
+                    <span class="badge bg-success tabular-nums">{{ cat.percentage }}%</span>
+                </li>
+                {% else %}
+                <li class="list-group-item text-muted">No category data available.</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card h-100 p-3">
+            <h2 class="h6 fw-bold mb-3">Breakout Channels</h2>
+            <ul class="list-group list-group-flush">
+                {% for ch in channels[:5] %}
+                <li class="list-group-item">
+                    <div class="fw-semibold">{{ ch.name }}</div>
+                    <div class="text-muted small tabular-nums">{{ ch.subscribers }} subscribers</div>
+                </li>
+                {% else %}
+                <li class="list-group-item text-muted">No channel data available.</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

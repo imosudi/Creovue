@@ -1,10 +1,55 @@
 """Module: yt_api.py."""
+from urllib.parse import urlparse
 import logging
+import re
 import requests
 from Creovue.app_secrets import creo_base_url
 from Creovue.utils.runtime_config import get_youtube_api_key
 
 logger = logging.getLogger(__name__)
+
+
+def resolve_channel_id(raw_input):
+    """
+    Resolve a raw UC... channel ID, @handle, or YouTube channel URL
+    into a canonical YouTube channel ID (UC...).
+    """
+    value = (raw_input or "").strip()
+    if not value:
+        raise ValueError("No YouTube channel ID or handle provided.")
+
+    if re.fullmatch(r"UC[\w-]{20,}", value):
+        return value
+
+    handle = None
+    if value.startswith("@"):
+        handle = value
+    elif "youtube.com" in value or "youtu.be" in value:
+        parsed = urlparse(value if "://" in value else f"https://{value}")
+        path = parsed.path.strip("/")
+        if path.startswith("channel/"):
+            cid = path.split("/", 1)[1].split("/")[0]
+            if re.fullmatch(r"UC[\w-]{20,}", cid):
+                return cid
+        elif path.startswith("@"):
+            handle = path.split("/")[0]
+
+    if handle:
+        api_key = get_youtube_api_key()
+        if not api_key:
+            raise ValueError("CREO_API_KEY is not configured.")
+        base_url = creo_base_url or "https://www.googleapis.com/youtube/v3"
+        resp = requests.get(
+            f"{base_url}/channels",
+            params={"part": "id", "forHandle": handle.lstrip("@"), "key": api_key},
+            timeout=15,
+        )
+        data = resp.json()
+        if resp.status_code == 200 and data.get("items"):
+            return data["items"][0]["id"]
+        raise ValueError(f"No channel found for handle '{handle}'.")
+
+    return value
 
 
 def fetch_youtube_analytics(channel_id, max_videos=10):
@@ -15,8 +60,7 @@ def fetch_youtube_analytics(channel_id, max_videos=10):
     api_key = get_youtube_api_key()
     if not api_key:
         raise ValueError("CREO_API_KEY is not configured.")
-    if not channel_id:
-        raise ValueError("No YouTube channel ID provided.")
+    channel_id = resolve_channel_id(channel_id)
 
     base_url = creo_base_url or "https://www.googleapis.com/youtube/v3"
     url = f"{base_url}/channels"

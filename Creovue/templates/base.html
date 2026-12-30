@@ -56,6 +56,7 @@
     <a class="skip-link" href="#main-content">Skip to content</a>
 
     <div class="app-shell">
+        {% if not hide_sidebar %}
         <aside class="app-sidebar" aria-label="Primary Navigation">
             <a class="brand-link" href="{{ url_for('home') }}">
                 <img src="{{ url_for('static', filename='images/logo.png') }}" alt="Creovue Logo" width="32" height="32" class="rounded-circle flex-shrink-0">
@@ -68,6 +69,7 @@
             <nav class="sidebar-nav">
                 <a class="sidebar-link{% if request.endpoint == 'dashboard' %} active{% endif %}" href="{{ url_for('dashboard') }}">Dashboard</a>
                 <a class="sidebar-link{% if request.endpoint == 'trends' %} active{% endif %}" href="{{ url_for('trends') }}">Trends</a>
+                <a class="sidebar-link{% if request.endpoint == 'weekly_report' %} active{% endif %}" href="{{ url_for('weekly_report') }}">Weekly Report</a>
                 <a class="sidebar-link{% if request.endpoint == 'analytics' %} active{% endif %}" href="{{ url_for('analytics') }}">Analytics</a>
                 <a class="sidebar-link{% if request.endpoint == 'seo' %} active{% endif %}" href="{{ url_for('seo') }}">SEO</a>
                 <a class="sidebar-link{% if request.endpoint == 'competitors' %} active{% endif %}" href="{{ url_for('competitors') }}">Competitors</a>
@@ -77,6 +79,7 @@
                 {% endif %}
             </nav>
         </aside>
+        {% endif %}
 
         <div class="app-main-wrap">
             <header class="app-topbar">

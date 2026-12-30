@@ -383,3 +383,61 @@ def generate_trend_api_url(base_url, region="GB", category=None, keyword=None):
     if keyword:
         url += f"&keyword={keyword}"
     return url
+
+
+def save_daily_trend_snapshot(region, keywords, categories, channels):
+    """Persist a daily regional trend snapshot to Firestore for trend history."""
+    if not keywords and not categories and not channels:
+        return False
+    try:
+        from Creovue.utils.auth import get_firestore_client
+
+        db = get_firestore_client()
+        if db is None:
+            return False
+        today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        doc_id = f"{region.upper()}_{today}"
+        db.collection("trend_snapshots").document(doc_id).set(
+            {
+                "region": region.upper(),
+                "date": today,
+                "keywords": keywords[:15],
+                "categories": categories[:10],
+                "channels": [
+                    {
+                        "name": c.get("name", ""),
+                        "subscribers": c.get("subscribers", ""),
+                        "category": c.get("category", ""),
+                    }
+                    for c in channels[:10]
+                ],
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+            },
+            merge=True,
+        )
+        return True
+    except Exception as exc:
+        logger.warning("Could not save daily trend snapshot for %s: %s", region, exc)
+        return False
+
+
+def get_recent_trend_snapshots(region, limit=7):
+    """Fetch recent daily trend snapshots for a region from Firestore."""
+    try:
+        from Creovue.utils.auth import get_firestore_client
+
+        db = get_firestore_client()
+        if db is None:
+            return []
+        docs = (
+            db.collection("trend_snapshots")
+            .where("region", "==", region.upper())
+            .limit(limit)
+            .stream()
+        )
+        items = [d.to_dict() for d in docs if d.exists]
+        items.sort(key=lambda x: x.get("date", ""), reverse=True)
+        return items
+    except Exception as exc:
+        logger.warning("Could not read trend snapshots for %s: %s", region, exc)
+        return []

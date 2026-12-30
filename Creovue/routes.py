@@ -1,5 +1,6 @@
 """Main Flask routes for Creovue."""
 
+from urllib.parse import quote
 import csv
 from datetime import datetime, timezone
 import gzip
@@ -38,6 +39,7 @@ from Creovue.models.trends import (
     get_category_distribution,
     get_default_region,
     get_top_channels,
+    save_daily_trend_snapshot,
 )
 from Creovue.utils.auth import (
     admin_required,
@@ -60,7 +62,7 @@ from Creovue.utils.runtime_config import (
     get_youtube_api_key,
     save_runtime_config,
 )
-from Creovue.utils.yt_api import validate_api_key
+from Creovue.utils.yt_api import resolve_channel_id, validate_api_key
 
 logger = logging.getLogger(__name__)
 
@@ -173,12 +175,12 @@ def sitemap_xml():
 
 @app.route("/privacy")
 def privacy():
-    return render_template("privacy.html")
+    return render_template("privacy.html", hide_sidebar=True)
 
 
 @app.route("/terms")
 def terms():
-    return render_template("terms.html")
+    return render_template("terms.html", hide_sidebar=True)
 
 
 @app.route("/healthz")
@@ -254,13 +256,17 @@ def dashboard():
             remove_user_channel(user["uid"], channel_input)
             message = f"Removed channel {channel_input}."
         elif channel_input:
-            save_user_profile(
-                uid=user["uid"],
-                email=user.get("email", ""),
-                name=user.get("name", ""),
-                channel_id=channel_input,
-            )
-            message = f"Saved channel {channel_input}."
+            try:
+                resolved_id = resolve_channel_id(channel_input)
+                save_user_profile(
+                    uid=user["uid"],
+                    email=user.get("email", ""),
+                    name=user.get("name", ""),
+                    channel_id=resolved_id,
+                )
+                message = f"Saved channel {resolved_id}."
+            except ValueError as exc:
+                error = str(exc)
         else:
             error = "Please enter a valid YouTube Channel ID (e.g. UC...)."
 
@@ -428,6 +434,8 @@ def trend_data():
     trending_keywords = fetch_trending_keywords(region=region, category_id=category)
     category_distribution = get_category_distribution(region)
     top_channels = fetch_top_channels(region=region, category_id=category, max_results=10)
+    if not category:
+        save_daily_trend_snapshot(region, trending_keywords, category_distribution, top_channels)
     updated_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
 
     return jsonify(
@@ -439,6 +447,49 @@ def trend_data():
             "top_channels": top_channels,
             "updated_at": updated_at,
         }
+    )
+
+
+@app.route("/reports/weekly")
+def weekly_report():
+    region = get_default_region(req=request)
+    regions = get_all_regions()
+    keywords = []
+    categories = []
+    channels = []
+    updated_at = None
+    error = None
+
+    if not get_youtube_api_key():
+        error = "Weekly report is temporarily unavailable."
+    else:
+        try:
+            keywords = fetch_trending_keywords(region=region)
+            categories = get_category_distribution(region)
+            channels, updated_at = get_top_channels(region)
+            save_daily_trend_snapshot(region, keywords, categories, channels)
+        except Exception as exc:
+            logger.error("Weekly report error for %s: %s", region, exc)
+            error = "Unable to generate weekly report right now."
+
+    top_kw_text = ", ".join(k["name"] for k in keywords[:5]) if keywords else "N/A"
+    summary_text = (
+        f"Creovue Weekly YouTube Trends ({region}): Top keywords: {top_kw_text}. "
+        f"Full report: https://creovue.cloud.run/reports/weekly?region={region}"
+    )
+    whatsapp_url = f"https://wa.me/?text={quote(summary_text)}"
+
+    return render_template(
+        "weekly_report.html",
+        region=region,
+        regions=regions,
+        keywords=keywords,
+        categories=categories,
+        channels=channels,
+        updated_at=updated_at,
+        summary_text=summary_text,
+        whatsapp_url=whatsapp_url,
+        error=error,
     )
 
 

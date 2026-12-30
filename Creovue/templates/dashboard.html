@@ -31,9 +31,9 @@
     <div class="card-body">
         <form method="POST" action="{{ url_for('dashboard') }}" class="row g-2 align-items-end">
             <div class="col-md-8">
-                <label for="channel-id-input" class="form-label small fw-semibold">YouTube Channel ID</label>
+                <label for="channel-id-input" class="form-label small fw-semibold">YouTube Channel ID or @handle</label>
                 <input type="text" id="channel-id-input" name="channel_id" class="form-control"
-                       placeholder="UC_x5XG1OV2P6uZZ5FSM9Ttw" value="{{ active_channel or '' }}" required>
+                       placeholder="@yourhandle, youtube.com/@handle, or UC..." value="{{ active_channel or '' }}" required>
             </div>
             <div class="col-md-4">
                 <button type="submit" name="action" value="save" class="btn btn-primary w-100">Save &amp; Load Channel</button>

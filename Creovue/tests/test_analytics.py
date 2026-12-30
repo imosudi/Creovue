@@ -207,3 +207,16 @@ def test_competitors_and_settings_require_auth_and_work_signed_in(client):
     save_pref = client.post("/settings", data={"default_region": "GB"})
     assert save_pref.status_code == 200
     assert b"Saved default region (GB)" in save_pref.data
+
+
+def test_weekly_report_and_handle_resolution(client, monkeypatch):
+    resp = client.get("/reports/weekly?region=NG")
+    assert resp.status_code == 200
+    assert b"Weekly Regional Trend Report (NG)" in resp.data
+
+    assert yt_api.resolve_channel_id("https://www.youtube.com/channel/UC_x5XG1OV2P6uZZ5FSM9Ttw") == "UC_x5XG1OV2P6uZZ5FSM9Ttw"
+    monkeypatch.setattr(yt_api, "get_youtube_api_key", lambda: "fake-key")
+    mock_resp = MagicMock(status_code=200)
+    mock_resp.json.return_value = {"items": [{"id": "UC_RESOLVED_123"}]}
+    with patch("Creovue.utils.yt_api.requests.get", return_value=mock_resp):
+        assert yt_api.resolve_channel_id("@googledevelopers") == "UC_RESOLVED_123"
