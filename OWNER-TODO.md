@@ -12,6 +12,7 @@ Status as of 2026-12-29:
 - **Governing law (2026-12-29):** **Federal Republic of Nigeria**.
 - **Liability cap (2026-12-29):** **\$0 USD** (with statutory carve-outs).
 - **Registered address / registration number (2026-12-29):** **Omitted** from live pages until supplied/approved.
+- **Legal/privacy role email (2026-12-30):** Owner confirmed **`privacy@daybreakafrika.com.ng`**.
 
 ## Pending Owner Actions
 1. **Legal counsel review:** Have legal counsel review `/privacy` and `/terms` before commercial launch (this implementation is not legal advice).
